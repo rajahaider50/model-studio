@@ -29,7 +29,8 @@
 | Body-part hide/show groups + individual mesh toggles (anti-clipping) | DONE | lib/outfits.ts, Scene.tsx, Panel.tsx |
 | Shared animation retargeting across outfits (exact + normalized + Blender `.L/.R`) | DONE | lib/outfits.ts, Scene.tsx |
 | Large-file & full screen smooth performance mode (auto/smooth/high, baked shadows, GPU disposal) | DONE | lib/perf.ts, Scene.tsx, styles.css |
-| GLB / OBJ export | TODO (Phase 4) | |
+| GLB export (material edits, outfits, optional animations) | DONE | lib/export.ts, lib/exportBridge.ts, ExportTab.tsx |
+| OBJ export for Mixamo + PNG turntable frames (ZIP) | DONE | lib/export.ts, lib/zipWrite.ts, ExportTab.tsx |
+| Image-to-3D (free HF Spaces: Hunyuan3D-2, TRELLIS, TripoSR, InstantMesh, fallback chain) | DONE | lib/providers/*, GenerateTab.tsx |
 | FBX / OBJ import | TODO (idea) | |
-| Image-to-3D | TODO (Phase 5) | |
 | Accounts / storage | TODO (Phase 6) | |

@@ -16,15 +16,15 @@ Bloom (three's own EffectComposer, no new dependency), material editor, texture 
 2. Hide/show body parts to avoid clipping (mesh-name groups + individual mesh toggles).
 3. Shared animation retargeting across outfits (supports exact, normalized, Mixamo, and Blender `.L`/`.R` names).
 
-## Phase 4 — Export — NEXT
-1. Export current model as GLB (three `GLTFExporter`), including applied material edits.
-2. OBJ export for Mixamo upload; PNG turntable frames.
+## Phase 4 — Export — DONE
+1. Export current model as GLB (three `GLTFExporter`), including applied material edits, textures, outfits, and optional animations.
+2. OBJ export for Mixamo upload; PNG turntable frames bundled into a ZIP.
 
-## Phase 5 — Image to 3D (free providers)
-1. Provider adapter interface in `src/lib/providers/`; first adapter = a Hugging Face Space (Hunyuan3D / TRELLIS) called from the browser or a tiny proxy.
-2. Fallback order between legitimate free providers. NO multi-account rotation.
+## Phase 5 — Image to 3D (free providers) — DONE
+1. Provider adapter interface in `src/lib/providers/`; zero-dependency Gradio 4/5 REST+SSE client for Hugging Face Spaces (`Hunyuan3D-2`, `TRELLIS`, `TripoSR`, `InstantMesh`, + custom HTTPS Space).
+2. Sequential fallback order between legitimate free providers. Optional memory-only HF token & user-owned HTTPS CORS proxy. NO multi-account rotation.
 
-## Phase 6 — Backend & accounts (only when needed)
+## Phase 6 — Backend & accounts (only when needed) — NEXT
 FastAPI on Railway, Supabase (auth/db), Cloudflare R2 (files). Blender headless cleanup/rigging in a Hugging Face Docker Space.
 
 ## Phase 7 — Polish

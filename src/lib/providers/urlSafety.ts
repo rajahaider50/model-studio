@@ -1,0 +1,63 @@
+const PRIVATE_HOST_PATTERNS = [
+  /^localhost$/i,
+  /^127\./,
+  /^10\./,
+  /^192\.168\./,
+  /^169\.254\./,
+  /^0\.0\.0\.0$/,
+  /^::1$/,
+  /^\[::1\]$/,
+  /^172\.(1[6-9]|2\d|3[0-1])\./,
+  /\.local$/i,
+  /\.internal$/i,
+]
+
+export type UrlValidation = { ok: true; url: string } | { ok: false; reason: string }
+
+/**
+ * Validates external HTTPS endpoint URLs (custom Hugging Face Spaces or optional CORS proxy).
+ * Rejects non-HTTPS schemes, credentials in URL, and loopback/private/metadata addresses.
+ */
+export function validateHttpsUrl(raw: string, label = 'URL'): UrlValidation {
+  const trimmed = raw.trim()
+  if (!trimmed) return { ok: false, reason: `${label} is empty.` }
+
+  let parsed: URL
+  try {
+    parsed = new URL(trimmed)
+  } catch {
+    return { ok: false, reason: `${label} is not a valid URL.` }
+  }
+
+  if (parsed.protocol !== 'https:') {
+    return { ok: false, reason: `${label} must start with https://.` }
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, reason: `${label} must not contain embedded credentials.` }
+  }
+  if (PRIVATE_HOST_PATTERNS.some((re) => re.test(parsed.hostname))) {
+    return { ok: false, reason: `${label} cannot point to a private or local address.` }
+  }
+
+  // Strip trailing slashes and query/hash for clean base URL joining.
+  parsed.hash = ''
+  parsed.search = ''
+  const normalized = parsed.toString().replace(/\/+$/, '')
+  return { ok: true, url: normalized }
+}
+
+/** Validates an href before rendering it as a clickable external link. */
+export function safeExternalHref(raw: string): string | null {
+  const res = validateHttpsUrl(raw, 'Link')
+  return res.ok ? res.url : null
+}
+
+/** Builds the target URL, optionally routed through a user-configured HTTPS proxy. */
+export function applyProxyUrl(targetUrl: string, proxyUrl?: string): string {
+  if (!proxyUrl || !proxyUrl.trim()) return targetUrl
+  const check = validateHttpsUrl(proxyUrl, 'Proxy URL')
+  if (!check.ok) throw new Error(check.reason)
+  const targetCheck = validateHttpsUrl(targetUrl, 'Target URL')
+  if (!targetCheck.ok) throw new Error(targetCheck.reason)
+  return `${check.url}?url=${encodeURIComponent(targetCheck.url)}`
+}

@@ -128,4 +128,36 @@ describe('Panel (client render)', () => {
       root.unmount()
     })
   })
+
+  it('export tab shows GLB, OBJ, and turntable controls when a model is loaded', async () => {
+    await act(async () => {
+      useStore.getState().setSource({ url: 'base', name: 'hero.glb', bytes: 1024, revoke: false })
+    })
+    const { el, root } = await mount()
+    const tab = [...el.querySelectorAll('button[role="tab"]')].find((b) => b.textContent === 'Export') as HTMLButtonElement
+    await act(async () => tab.click())
+    expect(el.textContent).toContain('Export GLB')
+    expect(el.textContent).toContain('Export OBJ (Mixamo)')
+    expect(el.querySelector('select[aria-label="Turntable frames"]')).toBeTruthy()
+    expect(el.querySelector('select[aria-label="Turntable resolution"]')).toBeTruthy()
+    await act(async () => {
+      useStore.getState().setSource(null)
+      root.unmount()
+    })
+  })
+
+  it('3D Gen tab lists free Hugging Face Space providers and direct links', async () => {
+    const { el, root } = await mount()
+    const tab = [...el.querySelectorAll('button[role="tab"]')].find((b) => b.textContent === '3D Gen') as HTMLButtonElement
+    await act(async () => tab.click())
+    expect(el.textContent).toContain('Hunyuan3D-2')
+    expect(el.textContent).toContain('TRELLIS')
+    expect(el.textContent).toContain('TripoSR')
+    expect(el.textContent).toContain('InstantMesh')
+    expect(el.querySelector('a[aria-label="Open Hunyuan3D-2 Space"]')?.getAttribute('href')).toBe(
+      'https://huggingface.co/spaces/tencent/Hunyuan3D-2',
+    )
+    expect(el.querySelector('input[aria-label="Hugging Face token"]')).toBeTruthy()
+    await act(async () => root.unmount())
+  })
 })

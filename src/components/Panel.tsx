@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import {
-  Camera, Eye, EyeOff, Film, FolderPlus, Info, Palette, Pause, Play,
-  RotateCcw, Shirt, SlidersHorizontal, Sparkles, Trash2,
+  Camera, Download, Eye, EyeOff, Film, FolderPlus, Info, Palette, Pause, Play,
+  RotateCcw, Shirt, SlidersHorizontal, Sparkles, Trash2, Wand2,
 } from 'lucide-react'
 import { BACKGROUNDS, ENV_PRESETS, useStore, type EnvPreset, type ParticlePreset, type QualityMode } from '../store'
 import { formatBytes, formatNumber } from '../lib/files'
@@ -10,8 +10,10 @@ import { buildLook, parseLook, serializeLook } from '../lib/look'
 import { downloadBlob } from '../lib/download'
 import { BundleError, prepareModel } from '../lib/bundle'
 import { HEAVY_MODEL_BYTES, HEAVY_TRIANGLES } from '../lib/perf'
+import ExportTab from './ExportTab'
+import GenerateTab from './GenerateTab'
 
-type Tab = 'animation' | 'scene' | 'effects' | 'materials' | 'outfits' | 'info'
+type Tab = 'animation' | 'scene' | 'effects' | 'materials' | 'outfits' | 'export' | 'generate' | 'info'
 const OUTFIT_ACCEPT = '.glb,.gltf,.bin,.zip,.png,.jpg,.jpeg,.webp,model/gltf-binary,model/gltf+json,application/zip'
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -436,6 +438,8 @@ export default function Panel() {
     { id: 'effects', label: 'Effects', icon: <Sparkles size={16} /> },
     { id: 'materials', label: 'Materials', icon: <Palette size={16} /> },
     { id: 'outfits', label: 'Outfits', icon: <Shirt size={16} /> },
+    { id: 'export', label: 'Export', icon: <Download size={16} /> },
+    { id: 'generate', label: '3D Gen', icon: <Wand2 size={16} /> },
     { id: 'info', label: 'Details', icon: <Info size={16} /> },
   ]
   return (
@@ -455,6 +459,8 @@ export default function Panel() {
         {tab === 'effects' && <EffectsTab />}
         {tab === 'materials' && <MaterialsTab />}
         {tab === 'outfits' && <OutfitsTab />}
+        {tab === 'export' && <ExportTab />}
+        {tab === 'generate' && <GenerateTab />}
         {tab === 'info' && <InfoTab />}
       </div>
     </section>

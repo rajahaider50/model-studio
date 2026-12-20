@@ -1,7 +1,7 @@
 # HANDOFF — read this first (for any AI or developer continuing this project)
 
 Project: **Model Studio** — a browser-based 3D model studio. Owner works ONLY from a phone, with zero budget.
-Current phase: **Phase 3 complete** (viewer + ZIP opening + full screen + effects/materials/particles + large-file performance fixes + character outfits, body-part hide/show, shared animation retargeting). Next: Phase 4, see `ROADMAP.md`. Feature status: `FEATURES.md`.
+Current phase: **Phase 5 complete** (Phases 1–5 complete: viewer, ZIP/glTF, full screen, effects/materials/particles, smooth 100MB+ mode, character outfits/retargeting, GLB/OBJ/turntable export, and free Image-to-3D HF Space providers). Next: Phase 6, see `ROADMAP.md`. Phase 4/5 guide: `PHASE4_5_GUIDE.md`. Feature status: `FEATURES.md`.
 
 ## Rules for the next AI (do not break these)
 1. **Do not rewrite or "clean up" working code.** Extend it. Change only the files your task needs.
@@ -40,8 +40,14 @@ src/
   lib/modelStats.ts   computeStats (tris/verts/materials/bones/animations), computeFit (scale to 2 units, rest on y=0)
   lib/perf.ts         adaptive render profile for 50MB/100MB+ models, software-WebGL detection, GPU disposeObject3D
   lib/outfits.ts      skeleton bone matching/binding, body-part mesh grouping/visibility, animation clip retargeting
-  components/Scene.tsx   R3F Canvas: Model + OutfitModel (shared skeleton bind & retargeting), Rig, Capture, baked shadows, Bloom
-  components/Panel.tsx   tabs: Animation / Scene / Effects / Materials / Outfits / Details; reset camera; screenshot
+  lib/zipWrite.ts     zero-dependency stored ZIP writer (CRC32 + headers) for turntable PNG export
+  lib/export.ts       GLB (GLTFExporter), Mixamo OBJ (OBJExporter), and turntable orbit math
+  lib/exportBridge.ts connects ExportTab to live Scene export handlers
+  lib/providers/      Phase 5 Image-to-3D adapter interface, HTTPS URL validator, Gradio 4/5 REST+SSE client, HF Space adapters, fallback orchestrator
+  components/Scene.tsx   R3F Canvas: Model + OutfitModel, export bridge, Rig, Capture, baked shadows, Bloom
+  components/ExportTab.tsx   Phase 4 Export UI (GLB, OBJ, turntable ZIP)
+  components/GenerateTab.tsx Phase 5 Image-to-3D UI (free HF Spaces, fallback, memory-only token, optional proxy)
+  components/Panel.tsx   tabs: Animation / Scene / Effects / Materials / Outfits / Export / 3D Gen / Details
   components/ViewerBar.tsx  floating viewer buttons; full screen mode and its tools
   components/ErrorBoundary.tsx  catches loader errors -> toast
 public/demo.glb       generated test model (cube, animations "Spin" and "Bob")
@@ -61,6 +67,7 @@ Edits are keyed by material name (`materialKeys`), so a saved look re-applies to
 - Main JS bundle is ~1.1 MB (three.js). Acceptable now; code-split later if needed.
 
 ## Changelog
+- 0.5.0 Phase 4 & 5: Added Phase 4 exports (`src/lib/export.ts`, `src/lib/exportBridge.ts`, `src/lib/zipWrite.ts`, `ExportTab.tsx`): binary GLB export with live material edits/outfits/animations, Mixamo-ready OBJ export, and 360° PNG turntable ZIP capture. Added Phase 5 Image-to-3D (`src/lib/providers/*`, `GenerateTab.tsx`): zero-dependency Gradio 4/5 REST+SSE client with HTTPS URL safety, fallback chain across free Hugging Face Spaces (`Hunyuan3D-2`, `TRELLIS`, `TripoSR`, `InstantMesh`), optional custom Space URL, optional user-owned HTTPS CORS proxy, and memory-only HF token support (no multi-account rotation). Added `docs/PHASE4_5_GUIDE.md` with Cloudflare Worker CORS proxy template.
 - 0.3.0 Phase 3: Large-file (100 MB+) & full screen smoothness fixes (`src/lib/perf.ts`: baked `ContactShadows`, adaptive DPR & bloom resolution/MSAA, removed `backdrop-filter` readback over WebGL, proper GPU `disposeObject3D`, stable Canvas context, atomic zustand selectors, Quality selector in Scene tab). Character outfit system (`src/lib/outfits.ts`, Outfits tab): multi-outfit GLB/glTF/ZIP loading, shared skeleton rebinding with exact/normalized/Mixamo/Blender bone matching, body-part group + individual mesh hide/show toggles to avoid clipping, and shared animation retargeting across outfits.
 - 0.2.0 Phase 2: ZIP / .gltf opening with automatic texture matching, limits raised (600 MB / 1 GB), true full screen viewer, bloom, material editor, texture swap, particles, wireframe, look save/load, 42 + new tests. Built in an environment without npm access: pure-logic tests were run, but `npm test`, `typecheck` and `build` of the three.js/React parts were NOT run before hand-over. First thing to do: run all three and fix anything they report.
 - 0.1.0 Phase 1: GLB viewer, animations, lighting/exposure/shadow/grid/auto-rotate/backdrop, details panel, PNG screenshot, demo model, tests, Pages workflow.

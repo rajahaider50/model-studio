@@ -26,6 +26,11 @@ import {
   applyBodyPartVisibility, bindOutfitToBaseSkeleton, collectBoneNames, collectMeshDescriptors,
   groupBodyParts, retargetClipsForSkeleton,
 } from '../lib/outfits'
+import {
+  computeTurntablePosition, exportSceneToGlb, exportSceneToObj, sanitizeExportName, turntableAngles,
+} from '../lib/export'
+import { setExportHandlers } from '../lib/exportBridge'
+import { buildZipBlob, type ZipWriteEntry } from '../lib/zipWrite'
 import { ErrorBoundary } from './ErrorBoundary'
 
 const HOME = new THREE.Vector3(3.2, 2.2, 4.2)
@@ -146,7 +151,8 @@ function Model({
   const extraClips = useMemo(() => Object.values(outfitClips).flat(), [outfitClips])
   const allClips = useMemo(() => [...gltf.animations, ...extraClips], [gltf.animations, extraClips])
   const { actions, names, mixer } = useAnimations(allClips, group)
-  const gl = useThree((s) => s.gl)
+  const { gl, scene, camera, size } = useThree()
+  const exportRoot = useRef<THREE.Group>(null)
 
   const activeClip = useStore((s) => s.activeClip)
   const playing = useStore((s) => s.playing)
@@ -298,6 +304,92 @@ function Model({
   // Play/pause and speed apply to the whole mixer.
   useEffect(() => { mixer.timeScale = playing ? speed : 0 }, [mixer, playing, speed])
 
+  // Register Phase 4 export handlers (GLB, Mixamo OBJ, PNG turntable ZIP).
+  useEffect(() => {
+    setExportHandlers({
+      getExportRoot: () => exportRoot.current,
+      exportGlb: ({ onlyVisible, includeAnimations }) => {
+        const root = exportRoot.current
+        if (!root) return Promise.reject(new Error('No model is loaded yet.'))
+        const name = useStore.getState().source?.name ?? 'model.glb'
+        return exportSceneToGlb(root, {
+          sourceName: name,
+          onlyVisible,
+          animations: includeAnimations ? allClips : [],
+        })
+      },
+      exportObj: async ({ onlyVisible }) => {
+        const root = exportRoot.current
+        if (!root) throw new Error('No model is loaded yet.')
+        const name = useStore.getState().source?.name ?? 'model.glb'
+        return exportSceneToObj(root, { sourceName: name, onlyVisible })
+      },
+      exportTurntable: async ({ sourceName, frames, resolution, onProgress }) => {
+        const targetY = fit.height / 2
+        const target = { x: 0, y: targetY, z: 0 }
+        const origPos = camera.position.clone()
+        const origQuat = camera.quaternion.clone()
+        const origDpr = gl.getPixelRatio()
+        const origW = size.width
+        const origH = size.height
+        const persp = camera as THREE.PerspectiveCamera
+        const origAspect = persp.isPerspectiveCamera ? persp.aspect : 1
+        const dx = origPos.x - target.x
+        const dz = origPos.z - target.z
+        const radius = Math.max(1.2, Math.hypot(dx, dz))
+        const startAngle = Math.atan2(dx, dz)
+        const angles = turntableAngles(frames, startAngle)
+        const res = Math.max(256, Math.min(1024, Math.round(resolution)))
+        const entries: ZipWriteEntry[] = []
+
+        try {
+          gl.setPixelRatio(1)
+          gl.setSize(res, res, false)
+          if (persp.isPerspectiveCamera) {
+            persp.aspect = 1
+            persp.updateProjectionMatrix()
+          }
+          const customRender = getCaptureRender()
+          for (let i = 0; i < angles.length; i++) {
+            const p = computeTurntablePosition(angles[i], radius, origPos.y, target)
+            camera.position.set(p.x, p.y, p.z)
+            camera.lookAt(target.x, target.y, target.z)
+            camera.updateMatrixWorld(true)
+            if (customRender) customRender()
+            else gl.render(scene, camera)
+            const blob = await new Promise<Blob | null>((resolve) => gl.domElement.toBlob(resolve, 'image/png'))
+            if (!blob) throw new Error(`Could not capture frame ${i + 1}.`)
+            const bytes = new Uint8Array(await blob.arrayBuffer())
+            entries.push({ name: `frame-${String(i + 1).padStart(2, '0')}.png`, data: bytes })
+            onProgress?.(i + 1, angles.length)
+            await yieldToUI()
+          }
+        } finally {
+          gl.setPixelRatio(origDpr)
+          gl.setSize(origW, origH, false)
+          if (persp.isPerspectiveCamera) {
+            persp.aspect = origAspect
+            persp.updateProjectionMatrix()
+          }
+          camera.position.copy(origPos)
+          camera.quaternion.copy(origQuat)
+          camera.updateMatrixWorld(true)
+          const customRender = getCaptureRender()
+          if (customRender) customRender()
+          else gl.render(scene, camera)
+        }
+
+        const zipBlob = buildZipBlob(entries)
+        return {
+          blob: zipBlob,
+          filename: sanitizeExportName(sourceName, `turntable-${entries.length}f`, 'zip'),
+          bytes: zipBlob.size,
+        }
+      },
+    })
+    return () => setExportHandlers(null)
+  }, [allClips, camera, fit.height, gl, scene, size.height, size.width])
+
   // Properly free GPU buffers and clear cache when the model is replaced.
   useEffect(() => () => {
     disposeObject3D(gltf.scene)
@@ -306,7 +398,7 @@ function Model({
 
   return (
     <group ref={group}>
-      <group scale={fit.scale} position={fit.offset}>
+      <group ref={exportRoot} scale={fit.scale} position={fit.offset}>
         <primitive object={gltf.scene} />
         {outfits.map((outfit) => (
           <ErrorBoundary

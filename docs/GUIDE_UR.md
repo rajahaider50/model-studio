@@ -96,3 +96,29 @@ git commit -m "Phase 3: smooth large files and character outfits"
 git push
 ```
 
+---
+
+# فیز 4 اور 5 اپڈیٹ: ایکسپورٹ اور فری Image-to-3D
+
+## فیز 4 — Export ٹیب
+- **Export GLB:** آپ کے تبدیل شدہ رنگ/میٹریل، ٹیکسچر، دکھنے والے آؤٹ فٹ اور اینیمیشن کے ساتھ `.glb` فائل بناتا ہے۔
+- **Export OBJ (Mixamo):** Mixamo آٹو رگنگ کے لیے صاف `.obj` فائل ایکسپورٹ کرتا ہے (چھپے ہوئے body parts شامل نہیں ہوتے)۔
+- **PNG Turntable (ZIP):** 4 سے 24 فریم (360°) مختلف زاویوں سے رینڈر کر کے ایک `.zip` فائل میں ڈاؤن لوڈ کرتا ہے۔
+
+## فیز 5 — 3D Gen ٹیب (صرف فری پرووائیڈرز)
+- ریفرنس تصویر (`.png`, `.jpg`, `.webp`) چنیں اور **Generate 3D** دبائیں۔
+- ترتیب وار فال بیک: **Hunyuan3D-2 → TRELLIS → TripoSR → InstantMesh** (کوئی ملٹی اکاؤنٹ روٹیشن نہیں)۔
+- اگر کسی Space پر CORS یا ZeroGPU quota ایرر آئے تو:
+  1. براہِ راست لنک بٹن سے وہ Space الگ ٹیب میں کھول کر `.glb` بنا لیں۔
+  2. یا فری Hugging Face read token کو **Advanced → HF token** میں ڈالیں (صرف memory میں رہتا ہے، کہیں save نہیں ہوتا)۔
+  3. یا فری Cloudflare Worker CORS proxy کا طریقہ **`docs/PHASE4_5_GUIDE.md`** میں دیکھ لیں۔
+
+## GitHub اپڈیٹ
+```
+cd ~/model-studio
+git add .
+git commit -m "Phase 4 & 5: export and free Image-to-3D"
+git push
+```
+
+
