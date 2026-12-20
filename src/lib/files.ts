@@ -1,4 +1,5 @@
-export const MAX_BYTES = 100 * 1024 * 1024 // 100 MB safety limit for phones
+export const MAX_BYTES = 600 * 1024 * 1024 // largest single model we try to open on a phone
+export const MAX_ZIP_BYTES = 1024 * 1024 * 1024 // largest ZIP we read (it is streamed, not loaded whole)
 
 export function formatBytes(n: number): string {
   if (!Number.isFinite(n) || n < 0) return '0 B'
@@ -20,8 +21,8 @@ export function hasGlbMagic(buf: ArrayBuffer): boolean {
 
 export type FileCheck = { ok: true } | { ok: false; reason: string }
 
-/** Validates a picked file before it is handed to the 3D loader. */
-export async function checkModelFile(file: File): Promise<FileCheck> {
+/** Validates a single .glb before it is handed to the 3D loader. */
+export async function checkModelFile(file: Blob & { name: string }): Promise<FileCheck> {
   if (file.size === 0) return { ok: false, reason: 'This file is empty.' }
   if (file.size > MAX_BYTES)
     return { ok: false, reason: `This file is ${formatBytes(file.size)}. The limit is ${formatBytes(MAX_BYTES)}.` }

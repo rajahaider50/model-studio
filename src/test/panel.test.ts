@@ -47,4 +47,32 @@ describe('Panel (client render)', () => {
     expect(useStore.getState().grid).toBe(!before)
     await act(async () => root.unmount())
   })
+
+  it('effects tab toggles bloom and lists particle presets', async () => {
+    const { el, root } = await mount()
+    const tab = [...el.querySelectorAll('button[role="tab"]')].find((b) => b.textContent === 'Effects') as HTMLButtonElement
+    await act(async () => tab.click())
+    const bloom = [...el.querySelectorAll('button.chip')].find((b) => b.textContent === 'Bloom') as HTMLButtonElement
+    const before = useStore.getState().bloom
+    await act(async () => bloom.click())
+    expect(useStore.getState().bloom).toBe(!before)
+    const options = [...el.querySelectorAll('option')].map((o) => o.textContent)
+    expect(options).toEqual(['Off', 'Sparkles', 'Aura', 'Embers', 'Snow'])
+    await act(async () => root.unmount())
+  })
+
+  it('materials tab lists the model materials', async () => {
+    useStore.getState().setSource({ url: 'x', name: 'x.glb', bytes: 10, revoke: false })
+    useStore.getState().setMaterials([{
+      key: 'Skin', name: 'Skin', color: '#336699', emissive: '#000000', emissiveIntensity: 1,
+      roughness: 0.5, metalness: 0, opacity: 1, transparent: false, slots: [],
+    }])
+    const { el, root } = await mount()
+    const tab = [...el.querySelectorAll('button[role="tab"]')].find((b) => b.textContent === 'Materials') as HTMLButtonElement
+    await act(async () => tab.click())
+    const select = el.querySelector('select[aria-label="Material"]') as HTMLSelectElement
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Skin'])
+    expect(el.querySelector('input[aria-label="Roughness"]')).toBeTruthy()
+    await act(async () => root.unmount())
+  })
 })

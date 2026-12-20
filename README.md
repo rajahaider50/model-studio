@@ -1,6 +1,6 @@
 # Model Studio
 
-Browser 3D model studio (Phase 1: GLB viewer). React + TypeScript + Three.js.
+Browser 3D model studio (Phase 2: viewer, ZIP opening, full screen, effects, material editor). React + TypeScript + Three.js.
 
 ```bash
 npm install

@@ -69,3 +69,21 @@ select { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--l
   .stage { grid-column: 1; grid-row: 2; }
   .tab-body { max-height: none; }
 }
+
+/* ---- Phase 2 ---- */
+.toast.info { background: #12262a; border-color: var(--teal); }
+.hint.tight { margin: 10px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.color-input { width: 46px; height: 36px; padding: 2px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); cursor: pointer; flex: none; }
+.row-label:empty { display: none; }
+
+.viewer-bar { position: absolute; z-index: 5; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 8px; }
+.vbtn { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 12px; background: rgba(13, 15, 20, .62); backdrop-filter: blur(6px); cursor: pointer; }
+.vbtn:active { transform: scale(.95); }
+.vbtn.on { border-color: var(--teal); color: var(--teal); }
+.viewer-hint { position: absolute; z-index: 5; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); max-width: calc(100% - 32px); text-align: center; background: rgba(13, 15, 20, .7); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; font-size: 13px; color: var(--muted); pointer-events: none; }
+
+/* Full screen: the stage fills the screen; the CSS version is the fallback where the browser has no fullscreen API (iPhone). */
+.stage:fullscreen, .stage:-webkit-full-screen { width: 100vw; height: 100vh; background: #000; }
+.stage.css-full { position: fixed; inset: 0; z-index: 100; height: 100dvh; background: #000; }
+.stage.is-full .toast { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+.stage.is-full .empty { display: none; }

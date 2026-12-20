@@ -45,3 +45,30 @@ Username مانگے تو GitHub یوزرنیم، Password کی جگہ **ٹوکن
 > Full-body 3D game character reference, standing straight in an A-pose, facing the camera, arms slightly away from the body, plain white background, even soft lighting, no shadows, no props, clean sharp details, symmetrical.
 
 پھر وہی کریکٹر الگ زاویوں (پیچھے، سائیڈ) کے لیے دوبارہ مانگیں۔ GLB بنانے کے لیے Hugging Face Space (Hunyuan3D یا TRELLIS) میں تصویر ڈالیں اور نتیجہ اپنی سائٹ میں کھولیں۔
+
+---
+
+# فیز 2 اپڈیٹ: کیا نیا ہے اور کیسے لگانا ہے
+
+## نیا کیا ہے
+- **ZIP یا بڑی فائل:** اب Open سے `.glb`، `.gltf`، یا پوری `.zip` کھلتی ہے۔ ZIP کے اندر ماڈل اور ٹیکسچر خودبخود ملتے ہیں۔ حد: ماڈل 600 MB، ZIP 1 GB۔
+- **فل اسکرین:** ماڈل ویور کے اوپر دائیں کونے میں فل اسکرین بٹن ہے۔ اس سے کروم کی URL بار اور باقی سب چھپ جاتا ہے۔ اندر زوم +/−، ری سیٹ، آٹو روٹیٹ، اسکرین شاٹ اور لینڈ اسکیپ لاک کے بٹن ہیں۔ فل اسکرین میں اسکرین بند نہیں ہوتی۔
+- **Effects ٹیب:** Bloom (چمک)، Wireframe، پارٹیکلز (Sparkles، Aura، Embers، Snow)، اور "Save look / Load look"۔
+- **Materials ٹیب:** ہر میٹریل کا رنگ، emissive رنگ اور طاقت، roughness، metalness، opacity، اور ٹیکسچر تبدیل کرنا۔
+
+## چمک (Glow) کیسے لگائیں
+1. Effects میں Bloom آن کریں۔
+2. Materials میں میٹریل چنیں، Emissive رنگ چنیں اور Glow power کو 1 سے اوپر کریں۔ صرف روشن حصے چمکتے ہیں۔
+
+## ٹیکسچر الگ ہوں تو
+ZIP میں ٹیکسچر نام سے پہچانے جاتے ہیں: `BaseColor/Albedo/Diffuse`، `Normal`، `Roughness`، `Metallic`، `Emissive`، `AO`، `ORM`۔ اگر خودبخود نہ لگیں تو Materials ٹیب میں ہر سلاٹ کے نیچے سے تصویر چنیں، یا "Add image" سے فون کی تصویر شامل کریں۔
+
+## اپڈیٹ لگانا
+زپ کو پرانے فولڈر کے اوپر کھولیں، پھر Termux میں:
+```
+cd ~/model-studio
+git add .
+git commit -m "Phase 2"
+git push
+```
+2 سے 4 منٹ بعد لنک اپڈیٹ ہو جائے گا۔ Actions سرخ ہو تو ایرر کا اسکرین شاٹ دکھائیں۔

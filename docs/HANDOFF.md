@@ -1,7 +1,7 @@
 # HANDOFF — read this first (for any AI or developer continuing this project)
 
 Project: **Model Studio** — a browser-based 3D model studio. Owner works ONLY from a phone, with zero budget.
-Current phase: **Phase 1 complete** (GLB viewer). Next: see `ROADMAP.md`. Feature status: `FEATURES.md`.
+Current phase: **Phase 2 complete** (viewer + ZIP opening + full screen + effects/materials/particles). Next: Phase 3, see `ROADMAP.md`. Feature status: `FEATURES.md`.
 
 ## Rules for the next AI (do not break these)
 1. **Do not rewrite or "clean up" working code.** Extend it. Change only the files your task needs.
@@ -25,22 +25,39 @@ src/
   main.tsx            entry, fonts, css
   App.tsx             header, file open/drag-drop, demo loader, toast/loading UI
   store.ts            zustand store: model source, clips, scene settings, signals (resetNonce, captureNonce)
-  lib/files.ts        file validation (GLB magic bytes, 100MB limit), formatters
+  lib/files.ts        size limits (600 MB model, 1 GB ZIP), GLB magic check, formatters
+  lib/zip.ts          ZIP reader (stored + deflate + ZIP64) using native DecompressionStream; reads entries lazily from the File
+  lib/gltfRewrite.ts  path helpers, resolver, rewrites .gltf buffer/image URIs to blob: URLs
+  lib/bundle.ts       prepareModel(files): .glb / .gltf+files / .zip -> one model URL + image assets + notice
+  lib/textureMatch.ts classify image names (basecolor, normal, orm...) and auto-assign to empty material slots
+  lib/materialEdit.ts structural (three-free) material snapshot/apply/wireframe helpers; materialKeys
+  lib/particles.ts    particle field simulation (pure; Scene.tsx only uploads the arrays)
+  lib/look.ts         Look JSON: build / parse (clamps and validates) / serialize
+  lib/constants.ts    presets, ranges, texture slots, MaterialEdit type
+  lib/fullscreen.ts   native fullscreen + orientation lock + wake lock helpers
+  lib/view.ts         zoom-button distance maths
+  lib/renderBridge.ts lets screenshots render through the bloom composer
   lib/modelStats.ts   computeStats (tris/verts/materials/bones/animations), computeFit (scale to 2 units, rest on y=0)
   components/Scene.tsx   R3F Canvas: Model (useGLTF + useAnimations), Rig (OrbitControls), Capture (PNG), shadows, grid
-  components/Panel.tsx   tabs: Animation / Scene / Details; reset camera; screenshot
+  components/Panel.tsx   tabs: Animation / Scene / Effects / Materials / Details; reset camera; screenshot
+  components/ViewerBar.tsx  floating viewer buttons; full screen mode and its tools
   components/ErrorBoundary.tsx  catches loader errors -> toast
 public/demo.glb       generated test model (cube, animations "Spin" and "Bob")
 src/test/             vitest: lib tests use the real demo.glb; panel tests use jsdom
 ```
-Data flow: file -> `checkModelFile` -> blob URL in store `source` -> `Scene` keyed by url -> `Model` publishes `stats` + `clipNames` to the store -> `Panel` reads the store.
+Data flow: files -> `prepareModel` (unzip / rewrite .gltf) -> blob URL + `assets` in store `source` -> `Scene` keyed by url -> `Model` publishes `stats`, `clipNames`, `materials` (and auto-assigns bundled textures) to the store -> `Panel` edits `materialEdits` / `textureAssign` in the store -> `Model` applies them to the real materials in one effect.
+Edits are keyed by material name (`materialKeys`), so a saved look re-applies to any model whose materials have the same names. Textures are set with `flipY = false` (glTF convention); colour slots are sRGB, data slots linear.
 
 ## Known limits / gotchas
 - Verified in CI-like checks (typecheck, unit/jsdom tests, production build). **Not verified in a real browser with WebGL** by the author — first on-device run may reveal visual bugs. Fix those minimally.
-- Only `.glb` is accepted (a `.gltf` with external files cannot be loaded from a single picked file).
+- Accepted: `.glb`, `.gltf` (+ `.bin` + images, picked together or inside a ZIP), `.zip`. FBX/OBJ are rejected with a clear message (possible future task).
+- Bloom uses three's `EffectComposer` + `UnrealBloomPass` + `OutputPass` (no extra dependency). While it is on, MSAA comes from a 4-sample render target.
+- ZIP: the model and every image are read lazily from the File, so a 1 GB ZIP is not loaded into memory at once, but a 600 MB model still needs that much RAM on the phone.
+- Full screen needs a tap (browser rule). iPhone Safari has no element fullscreen, so a CSS overlay is used there.
 - `<Environment preset>` (drei) and Draco decoders load from public CDNs at runtime → needs internet.
 - Skinned-mesh bounding box uses bind pose; fit may be slightly off for some rigs.
 - Main JS bundle is ~1.1 MB (three.js). Acceptable now; code-split later if needed.
 
 ## Changelog
+- 0.2.0 Phase 2: ZIP / .gltf opening with automatic texture matching, limits raised (600 MB / 1 GB), true full screen viewer, bloom, material editor, texture swap, particles, wireframe, look save/load, 42 + new tests. Built in an environment without npm access: pure-logic tests were run, but `npm test`, `typecheck` and `build` of the three.js/React parts were NOT run before hand-over. First thing to do: run all three and fix anything they report.
 - 0.1.0 Phase 1: GLB viewer, animations, lighting/exposure/shadow/grid/auto-rotate/backdrop, details panel, PNG screenshot, demo model, tests, Pages workflow.

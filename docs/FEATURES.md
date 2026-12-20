@@ -2,25 +2,31 @@
 
 | Feature | Status | Where |
 |---|---|---|
-| Open .glb (button, drag-drop) | DONE | App.tsx, lib/files.ts |
-| File validation (ext, GLB magic, 100 MB, empty) | DONE | lib/files.ts |
+| Open .glb (button, drag-drop) | DONE | App.tsx, lib/bundle.ts |
+| Open .zip (auto-find model, unzip in browser, textures matched by name) | DONE | lib/zip.ts, lib/bundle.ts, lib/textureMatch.ts |
+| Open .gltf with .bin and images (ZIP or multi-select) | DONE | lib/gltfRewrite.ts, lib/bundle.ts |
+| Big files (model up to 600 MB, ZIP up to 1 GB, streamed) | DONE | lib/files.ts, lib/zip.ts |
+| File validation (ext, GLB magic, size, empty, damaged ZIP, missing .bin) | DONE | lib/files.ts, lib/bundle.ts |
 | Demo model | DONE | public/demo.glb |
 | Orbit / pinch / pan camera, damping | DONE | Scene.tsx Rig |
+| True full screen viewer (hides browser bars) + CSS fallback for iPhone | DONE | lib/fullscreen.ts, ViewerBar.tsx |
+| Full screen tools: zoom +/-, reset, auto-rotate, screenshot, landscape lock, keep screen awake | DONE | ViewerBar.tsx |
 | Auto-fit and ground placement | DONE | lib/modelStats.ts computeFit |
 | Animation clip select, play/pause, speed, crossfade | DONE | Scene.tsx Model, Panel.tsx |
 | Lighting presets (6), exposure | DONE | store.ts, Scene.tsx |
 | Contact shadow, grid, auto-rotate, 4 backdrops | DONE | Scene.tsx, Panel.tsx |
+| Wireframe toggle | DONE | Panel.tsx Effects, lib/materialEdit.ts |
+| Bloom / glow (strength, radius, threshold) | DONE | Scene.tsx Bloom (three EffectComposer) |
+| Material editor: colour, emissive colour + power, roughness, metalness, opacity | DONE | Panel.tsx Materials, lib/materialEdit.ts |
+| Texture swap per slot (base, normal, roughness, metalness, emissive, occlusion) from ZIP images or picked images | DONE | Panel.tsx Materials, Scene.tsx Model |
+| Particles: sparkles, aura, embers, snow (amount, size, speed, colour) | DONE | lib/particles.ts, Scene.tsx |
+| Save / load a "look" as JSON | DONE | lib/look.ts, Panel.tsx Effects |
 | Details: size, tris, verts, meshes, materials, textures, bones | DONE | lib/modelStats.ts, Panel.tsx |
-| PNG screenshot | DONE | Scene.tsx Capture |
-| Reset camera | DONE | store.ts resetNonce |
-| Error handling (bad file / load failure) | DONE | ErrorBoundary.tsx, App.tsx toast |
-| Unit + jsdom tests (9) | DONE | src/test |
+| PNG screenshot (includes bloom) | DONE | Scene.tsx Capture |
+| Error handling (bad file / damaged ZIP / load failure) | DONE | ErrorBoundary.tsx, App.tsx toast |
 | GitHub Pages auto-deploy | DONE | .github/workflows/deploy.yml |
-| Bloom / glow | TODO (Phase 2) | |
-| Material editor | TODO (Phase 2) | |
-| Texture swap | TODO (Phase 2) | |
-| Particles | TODO (Phase 2) | |
 | Outfit system | TODO (Phase 3) | |
 | GLB / OBJ export | TODO (Phase 4) | |
+| FBX / OBJ import | TODO (idea) | |
 | Image-to-3D | TODO (Phase 5) | |
 | Accounts / storage | TODO (Phase 6) | |

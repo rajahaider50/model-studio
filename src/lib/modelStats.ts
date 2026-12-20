@@ -55,11 +55,25 @@ export function computeStats(root: THREE.Object3D, clips: THREE.AnimationClip[])
 /** Scale + offset so the model is ~2 units tall/wide, centred on X/Z, resting on y = 0. */
 export function computeFit(root: THREE.Object3D, target = 2) {
   const box = new THREE.Box3().setFromObject(root)
-  if (box.isEmpty()) return { scale: 1, offset: new THREE.Vector3(), height: 1 }
+  if (box.isEmpty()) return { scale: 1, offset: new THREE.Vector3(), height: 1, radius: 0.5 }
   const size = box.getSize(new THREE.Vector3())
   const max = Math.max(size.x, size.y, size.z) || 1
   const scale = target / max
   const center = box.getCenter(new THREE.Vector3())
   const offset = new THREE.Vector3(-center.x * scale, -box.min.y * scale, -center.z * scale)
-  return { scale, offset, height: size.y * scale }
+  return { scale, offset, height: size.y * scale, radius: (Math.max(size.x, size.z) * scale) / 2 }
+}
+
+/** Every distinct material on the model, in scene order, with its name. */
+export function collectMaterials(root: THREE.Object3D): { mat: THREE.Material; name: string }[] {
+  const seen = new Set<THREE.Material>()
+  const out: { mat: THREE.Material; name: string }[] = []
+  root.traverse((o) => {
+    const m = o as THREE.Mesh
+    if (!m.isMesh) return
+    for (const mat of Array.isArray(m.material) ? m.material : [m.material]) {
+      if (mat && !seen.has(mat)) { seen.add(mat); out.push({ mat, name: mat.name }) }
+    }
+  })
+  return out
 }
