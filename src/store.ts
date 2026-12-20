@@ -7,9 +7,11 @@ import type { MaterialInfo } from './lib/materialEdit'
 import type { ImageAsset } from './lib/bundle'
 import type { Bounds } from './lib/particles'
 import type { Look } from './lib/look'
+import type { QualityMode } from './lib/perf'
+import type { BodyPartGroup, BoneMatchSummary } from './lib/outfits'
 
 export { BACKGROUNDS, ENV_PRESETS }
-export type { EnvPreset, ParticlePreset, MaterialInfo, ImageAsset }
+export type { EnvPreset, ParticlePreset, MaterialInfo, ImageAsset, QualityMode, BodyPartGroup, BoneMatchSummary }
 
 export interface ModelSource {
   url: string
@@ -18,6 +20,20 @@ export interface ModelSource {
   revoke: boolean // true when url is a blob: URL we must release
   extraUrls?: string[] // more blob: URLs (glTF buffers, textures) released together with url
   assets?: ImageAsset[] // images that came with the model (ZIP / multi-file)
+}
+
+export interface OutfitItem {
+  id: string
+  name: string
+  url: string
+  bytes: number
+  visible: boolean
+  extraUrls: string[]
+  boneMatch: BoneMatchSummary | null
+  clipNames: string[]
+  retargetedTracks: number
+  status: 'loading' | 'ready' | 'error'
+  error?: string
 }
 
 export type FullscreenMode = 'off' | 'native' | 'css'
@@ -45,6 +61,7 @@ interface State {
   autoRotate: boolean
   background: string
   wireframe: boolean
+  qualityMode: QualityMode
   // effects
   bloom: boolean
   bloomStrength: number
@@ -56,6 +73,12 @@ interface State {
   materialEdits: Record<string, MaterialEdit>
   textureAssign: TextureAssign
   assets: ImageAsset[]
+  // outfits (Phase 3)
+  outfits: OutfitItem[]
+  baseBones: string[]
+  bodyParts: BodyPartGroup[]
+  hiddenBodyParts: string[]
+  hiddenMeshes: string[]
   // viewer
   fullscreen: FullscreenMode
   // signals
@@ -71,14 +94,26 @@ interface State {
   setStats: (s: ModelStats | null) => void
   setBounds: (b: Bounds) => void
   setClips: (names: string[]) => void
+  addClipNames: (names: string[]) => void
   setActiveClip: (n: string) => void
   setPlaying: (v: boolean) => void
+  setQualityMode: (m: QualityMode) => void
   setMaterials: (m: MaterialInfo[]) => void
   editMaterial: (key: string, patch: MaterialEdit) => void
   resetMaterial: (key: string) => void
   assignTexture: (key: string, slot: TextureSlot, assetName: string | null) => void
   setTextureAssign: (a: TextureAssign) => void
   addAsset: (name: string, url: string) => string
+  // Phase 3 outfit & body-part actions
+  addOutfit: (item: { id: string; name: string; url: string; bytes: number; extraUrls?: string[] }) => void
+  updateOutfit: (id: string, patch: Partial<OutfitItem>) => void
+  toggleOutfit: (id: string) => void
+  removeOutfit: (id: string) => void
+  clearOutfits: () => void
+  setBaseRig: (bones: string[], parts: BodyPartGroup[]) => void
+  toggleBodyPart: (groupId: string) => void
+  toggleMeshVisibility: (meshName: string) => void
+  resetBodyVisibility: () => void
   applyLook: (look: Look) => void
   set: (patch: Partial<State>) => void
   resetView: () => void
@@ -86,29 +121,43 @@ interface State {
   zoom: (dir: 'in' | 'out') => void
 }
 
-function releaseUrls(s: ModelSource | null, assets: ImageAsset[]) {
-  if (s?.revoke) URL.revokeObjectURL(s.url)
-  for (const u of s?.extraUrls ?? []) URL.revokeObjectURL(u)
-  for (const a of assets) URL.revokeObjectURL(a.url)
+function safeRevoke(url: string) {
+  if (url.startsWith('blob:') && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    URL.revokeObjectURL(url)
+  }
+}
+
+function releaseOutfitUrls(outfit: OutfitItem) {
+  safeRevoke(outfit.url)
+  for (const u of outfit.extraUrls) safeRevoke(u)
+}
+
+function releaseUrls(s: ModelSource | null, assets: ImageAsset[], outfits: OutfitItem[]) {
+  if (s?.revoke) safeRevoke(s.url)
+  for (const u of s?.extraUrls ?? []) safeRevoke(u)
+  for (const a of assets) safeRevoke(a.url)
+  for (const o of outfits) releaseOutfitUrls(o)
 }
 
 export const useStore = create<State>((set, get) => ({
   source: null, error: null, notice: null, loading: false, stats: null, bounds: { height: 1, radius: 0.5 },
   clipNames: [], activeClip: null, playing: true, speed: 1,
   env: 'studio', exposure: 1, shadows: true, grid: true, autoRotate: false,
-  background: BACKGROUNDS[0].value, wireframe: false,
+  background: BACKGROUNDS[0].value, wireframe: false, qualityMode: 'auto',
   bloom: false, bloomStrength: 0.6, bloomRadius: 0.4, bloomThreshold: 0.9,
   particles: { preset: 'off', count: 400, size: 0.06, speed: 1, color: PARTICLE_PRESETS[1].color },
   materials: [], materialEdits: {}, textureAssign: {}, assets: [],
+  outfits: [], baseBones: [], bodyParts: [], hiddenBodyParts: [], hiddenMeshes: [],
   fullscreen: 'off',
   resetNonce: 0, captureNonce: 0, zoomNonce: 0, zoomDir: 'in',
 
   setSource: (s) => {
     const st = get()
-    releaseUrls(st.source, st.assets)
+    releaseUrls(st.source, st.assets, st.outfits)
     set({
       source: s, error: null, notice: null, stats: null, clipNames: [], activeClip: null, playing: true, loading: !!s,
       materials: [], materialEdits: {}, textureAssign: {}, assets: s?.assets ?? [],
+      outfits: [], baseBones: [], bodyParts: [], hiddenBodyParts: [], hiddenMeshes: [],
     })
   },
   setError: (error) => set({ error, loading: false }),
@@ -117,8 +166,16 @@ export const useStore = create<State>((set, get) => ({
   setStats: (stats) => set({ stats, loading: false }),
   setBounds: (bounds) => set({ bounds }),
   setClips: (names) => set({ clipNames: names, activeClip: names[0] ?? null, playing: true }),
+  addClipNames: (names) => set((s) => {
+    const merged = [...s.clipNames]
+    for (const n of names) {
+      if (n && !merged.includes(n)) merged.push(n)
+    }
+    return { clipNames: merged, activeClip: s.activeClip ?? merged[0] ?? null }
+  }),
   setActiveClip: (activeClip) => set({ activeClip, playing: true }),
   setPlaying: (playing) => set({ playing }),
+  setQualityMode: (qualityMode) => set({ qualityMode }),
   setMaterials: (materials) => set({ materials }),
   editMaterial: (key, patch) => set((s) => ({ materialEdits: { ...s.materialEdits, [key]: { ...s.materialEdits[key], ...patch } } })),
   resetMaterial: (key) => set((s) => {
@@ -142,6 +199,50 @@ export const useStore = create<State>((set, get) => ({
     set((s) => ({ assets: [...s.assets, { name: unique, url }] }))
     return unique
   },
+  addOutfit: (item) => set((s) => ({
+    outfits: [
+      ...s.outfits,
+      {
+        id: item.id,
+        name: item.name,
+        url: item.url,
+        bytes: item.bytes,
+        extraUrls: item.extraUrls ?? [],
+        visible: true,
+        boneMatch: null,
+        clipNames: [],
+        retargetedTracks: 0,
+        status: 'loading',
+      },
+    ],
+  })),
+  updateOutfit: (id, patch) => set((s) => ({
+    outfits: s.outfits.map((o) => (o.id === id ? { ...o, ...patch } : o)),
+  })),
+  toggleOutfit: (id) => set((s) => ({
+    outfits: s.outfits.map((o) => (o.id === id ? { ...o, visible: !o.visible } : o)),
+  })),
+  removeOutfit: (id) => {
+    const target = get().outfits.find((o) => o.id === id)
+    if (target) releaseOutfitUrls(target)
+    set((s) => ({ outfits: s.outfits.filter((o) => o.id !== id) }))
+  },
+  clearOutfits: () => {
+    for (const o of get().outfits) releaseOutfitUrls(o)
+    set({ outfits: [] })
+  },
+  setBaseRig: (baseBones, bodyParts) => set({ baseBones, bodyParts }),
+  toggleBodyPart: (groupId) => set((s) => ({
+    hiddenBodyParts: s.hiddenBodyParts.includes(groupId)
+      ? s.hiddenBodyParts.filter((g) => g !== groupId)
+      : [...s.hiddenBodyParts, groupId],
+  })),
+  toggleMeshVisibility: (meshName) => set((s) => ({
+    hiddenMeshes: s.hiddenMeshes.includes(meshName)
+      ? s.hiddenMeshes.filter((m) => m !== meshName)
+      : [...s.hiddenMeshes, meshName],
+  })),
+  resetBodyVisibility: () => set({ hiddenBodyParts: [], hiddenMeshes: [] }),
   applyLook: (look) => set((s) => ({
     env: look.scene.env, exposure: look.scene.exposure, shadows: look.scene.shadows, grid: look.scene.grid,
     autoRotate: look.scene.autoRotate, background: look.scene.background, wireframe: look.wireframe,

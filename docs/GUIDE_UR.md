@@ -72,3 +72,27 @@ git commit -m "Phase 2"
 git push
 ```
 2 سے 4 منٹ بعد لنک اپڈیٹ ہو جائے گا۔ Actions سرخ ہو تو ایرر کا اسکرین شاٹ دکھائیں۔
+
+---
+
+# فیز 3 اپڈیٹ: 100MB+ فائلیں سموتھ، آؤٹ فٹ سسٹم اور ری ٹارگٹنگ
+
+## نیا کیا ہے
+- **بڑی فائلوں اور فل اسکرین کا لیگ فکس:** `ContactShadows` اب ہر فریم دوبارہ رینڈر نہیں ہوتا (ایک بار بیک ہوتا ہے)، فل اسکرین بٹنز سے بھاری `backdrop-filter: blur` ہٹا دیا گیا، اور 50MB/100MB+ فائلوں پر **Auto Smooth Mode** خودبخود DPR اور bloom کو متوازن کرتا ہے۔ ماڈل بدلنے پر GPU میموری (`disposeObject3D`) بھی صاف ہوتی ہے۔
+- **Quality کنٹرول (Scene ٹیب):** `Auto`، `Smooth (best FPS)` یا `High quality` خود چن سکتے ہیں۔
+- **Outfits ٹیب (فیز 3):**
+  1. بیس کریکٹر GLB کھولنے کے بعد **Add outfit** سے الگ `.glb`، `.gltf` یا `.zip` کپڑے/آؤٹ فٹ شامل کریں۔
+  2. سیم بون نام (exact، Mixamo، Armature| اور Blender `.L`/`.R` نام) خودبخود بیس سکیلٹن سے بائنڈ ہوتے ہیں اور ہنیسٹ میچ سٹیٹس دکھائی دیتا ہے۔
+  3. ہر آؤٹ فٹ کو آنکھ والے بٹن سے چھپائیں/دکھائیں یا ہٹائیں۔
+  4. **Body parts** چپس سے Head، Hair، Torso، Arms، Hands، Legs، Feet، Accessories یا انفرادی میش چھپا کر کلپنگ روکیں۔
+  5. اگر آؤٹ فٹ میں اینیمیشن کلپ ہو تو وہ خودبخود بیس سکیلٹن پر **retarget** ہو کر Animation ٹیب میں آ جاتا ہے۔
+
+## اپڈیٹ لگانا
+زپ کو پرانے فولڈر کے اوپر کھولیں، پھر Termux میں:
+```
+cd ~/model-studio
+git add .
+git commit -m "Phase 3: smooth large files and character outfits"
+git push
+```
+

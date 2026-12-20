@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { ContactShadows, Environment, Grid, OrbitControls, useAnimations, useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
@@ -7,7 +7,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
-import { useStore } from '../store'
+import { useStore, type OutfitItem } from '../store'
 import { collectMaterials, computeFit, computeStats } from '../lib/modelStats'
 import { SRGB_SLOTS, TEXTURE_SLOTS, type TextureSlot } from '../lib/constants'
 import {
@@ -18,6 +18,14 @@ import { autoAssign } from '../lib/textureMatch'
 import { createParticleField, setTint, stepParticles } from '../lib/particles'
 import { zoomDistance } from '../lib/view'
 import { getCaptureRender, setCaptureRender } from '../lib/renderBridge'
+import {
+  computeRenderProfile, detectSoftwareGl, disposeObject3D, tuneModelTextures, yieldToUI,
+  type RenderProfile,
+} from '../lib/perf'
+import {
+  applyBodyPartVisibility, bindOutfitToBaseSkeleton, collectBoneNames, collectMeshDescriptors,
+  groupBodyParts, retargetClipsForSkeleton,
+} from '../lib/outfits'
 import { ErrorBoundary } from './ErrorBoundary'
 
 const HOME = new THREE.Vector3(3.2, 2.2, 4.2)
@@ -32,16 +40,126 @@ interface MatEntry {
 }
 type SlotRecord = Record<string, THREE.Texture | null>
 
-function Model({ url, onReady }: { url: string; onReady: (b: { height: number; radius: number }) => void }) {
+function DprSync({ value }: { value: number }) {
+  const setDpr = useThree((s) => s.setDpr)
+  useEffect(() => { setDpr(value) }, [setDpr, value])
+  return null
+}
+
+function ExposureSync({ value }: { value: number }) {
+  const gl = useThree((s) => s.gl)
+  useEffect(() => { gl.toneMappingExposure = value }, [gl, value])
+  return null
+}
+
+/**
+ * Loads one outfit GLB, binds its skinned meshes onto the base character skeleton,
+ * and retargets any bundled outfit animation clips onto the shared skeleton.
+ */
+function OutfitModel({
+  outfit,
+  baseRoot,
+  baseBones,
+  maxAnisotropy,
+  wireframe,
+  onRetargetedClips,
+}: {
+  outfit: OutfitItem
+  baseRoot: THREE.Object3D
+  baseBones: string[]
+  maxAnisotropy: number
+  wireframe: boolean
+  onRetargetedClips: (id: string, clips: THREE.AnimationClip[]) => void
+}) {
+  const gltf = useGLTF(outfit.url)
+  const updateOutfit = useStore((s) => s.updateOutfit)
+  const addClipNames = useStore((s) => s.addClipNames)
+  const boundRef = useRef(false)
+
+  useEffect(() => {
+    tuneModelTextures(gltf.scene, maxAnisotropy)
+  }, [gltf.scene, maxAnisotropy])
+
+  useEffect(() => {
+    if (boundRef.current) return
+    boundRef.current = true
+    const summary = bindOutfitToBaseSkeleton(gltf.scene, baseRoot)
+
+    let retargetedNames: string[] = []
+    let retargetedTracks = 0
+    if (gltf.animations.length > 0 && baseBones.length > 0) {
+      const res = retargetClipsForSkeleton(gltf.animations, baseBones)
+      retargetedTracks = res.retargetedTracks
+      if (res.clips.length > 0) {
+        const existing = new Set(useStore.getState().clipNames)
+        const tag = outfit.name.replace(/\.[^.]+$/, '')
+        const uniqueClips = res.clips.map((clip) => {
+          const nextName = existing.has(clip.name) ? `${tag}: ${clip.name}` : clip.name
+          existing.add(nextName)
+          if (nextName === clip.name) return clip
+          return new THREE.AnimationClip(nextName, clip.duration, clip.tracks, clip.blendMode)
+        })
+        retargetedNames = uniqueClips.map((c) => c.name)
+        onRetargetedClips(outfit.id, uniqueClips)
+        addClipNames(retargetedNames)
+      }
+    }
+
+    updateOutfit(outfit.id, {
+      status: 'ready',
+      boneMatch: summary,
+      clipNames: retargetedNames,
+      retargetedTracks,
+    })
+  }, [gltf, baseRoot, baseBones, outfit.id, outfit.name, updateOutfit, addClipNames, onRetargetedClips])
+
+  useEffect(() => {
+    gltf.scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh
+      if (!mesh.isMesh || !mesh.material) return
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+      for (const m of mats) applyWireframe(m as unknown as EditableMaterial, wireframe)
+    })
+  }, [gltf.scene, wireframe])
+
+  useEffect(() => () => {
+    onRetargetedClips(outfit.id, [])
+    disposeObject3D(gltf.scene)
+    useGLTF.clear(outfit.url)
+  }, [gltf.scene, outfit.id, outfit.url, onRetargetedClips])
+
+  return <primitive object={gltf.scene} visible={outfit.visible} />
+}
+
+function Model({
+  url,
+  maxAnisotropy,
+  onReady,
+}: {
+  url: string
+  maxAnisotropy: number
+  onReady: (b: { height: number; radius: number }) => void
+}) {
   const gltf = useGLTF(url)
   const group = useRef<THREE.Group>(null)
-  const { actions, names, mixer } = useAnimations(gltf.animations, group)
+  const [outfitClips, setOutfitClips] = useState<Record<string, THREE.AnimationClip[]>>({})
+  const extraClips = useMemo(() => Object.values(outfitClips).flat(), [outfitClips])
+  const allClips = useMemo(() => [...gltf.animations, ...extraClips], [gltf.animations, extraClips])
+  const { actions, names, mixer } = useAnimations(allClips, group)
   const gl = useThree((s) => s.gl)
-  const { activeClip, playing, speed } = useStore()
+
+  const activeClip = useStore((s) => s.activeClip)
+  const playing = useStore((s) => s.playing)
+  const speed = useStore((s) => s.speed)
   const materialEdits = useStore((s) => s.materialEdits)
   const textureAssign = useStore((s) => s.textureAssign)
   const assets = useStore((s) => s.assets)
   const wireframe = useStore((s) => s.wireframe)
+  const outfits = useStore((s) => s.outfits)
+  const baseBones = useStore((s) => s.baseBones)
+  const hiddenBodyParts = useStore((s) => s.hiddenBodyParts)
+  const hiddenMeshes = useStore((s) => s.hiddenMeshes)
+  const updateOutfit = useStore((s) => s.updateOutfit)
 
   const fit = useMemo(() => computeFit(gltf.scene), [gltf.scene])
   const entries = useRef<MatEntry[]>([])
@@ -49,45 +167,80 @@ function Model({ url, onReady }: { url: string; onReady: (b: { height: number; r
   const alive = useRef(true)
   const version = useRef(0)
 
-  // Publish stats, clips and the material list once per loaded model; auto-match bundled images.
-  useEffect(() => {
-    const st = useStore.getState()
-    st.setStats(computeStats(gltf.scene, gltf.animations))
-    st.setClips(gltf.animations.map((a) => a.name))
-    onReady({ height: fit.height, radius: fit.radius })
-
-    const found = collectMaterials(gltf.scene)
-    const keys = materialKeys(found.map((f) => f.name))
-    const list: MatEntry[] = found.map((f, i) => {
-      const rec = f.mat as unknown as Record<string, THREE.Texture | null | undefined>
-      const orig: Partial<Record<TextureSlot, THREE.Texture | null>> = {}
-      for (const slot of TEXTURE_SLOTS) orig[slot] = rec[slot] ?? null
-      return { key: keys[i], mat: f.mat, base: snapshotMaterial(f.mat as unknown as EditableMaterial), orig }
+  const handleRetargetedClips = useCallback((id: string, clips: THREE.AnimationClip[]) => {
+    setOutfitClips((prev) => {
+      if (clips.length === 0) {
+        if (!(id in prev)) return prev
+        const next = { ...prev }
+        delete next[id]
+        return next
+      }
+      return { ...prev, [id]: clips }
     })
-    entries.current = list
-    st.setMaterials(list.map((e, i) => ({ ...e.base, key: e.key, name: found[i].name || `Material ${i + 1}` })))
-    if (st.assets.length > 0) {
-      st.setTextureAssign(autoAssign(
-        list.map((e, i) => ({ key: e.key, name: found[i].name, has: e.base.slots })),
-        st.assets.map((a) => a.name),
-      ))
-    }
+  }, [])
+
+  // Keep texture anisotropy capped according to active performance profile.
+  useEffect(() => {
+    tuneModelTextures(gltf.scene, maxAnisotropy)
+  }, [gltf.scene, maxAnisotropy])
+
+  // Publish stats, clips, rig bones, body-part groups, and materials once per loaded model.
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      await yieldToUI()
+      if (cancelled) return
+      const st = useStore.getState()
+      const stats = computeStats(gltf.scene, gltf.animations)
+      const boneNames = collectBoneNames(gltf.scene)
+      const bodyParts = groupBodyParts(collectMeshDescriptors(gltf.scene))
+
+      st.setStats(stats)
+      st.setClips(gltf.animations.map((a) => a.name))
+      st.setBaseRig(boneNames, bodyParts)
+      onReady({ height: fit.height, radius: fit.radius })
+
+      const found = collectMaterials(gltf.scene)
+      const keys = materialKeys(found.map((f) => f.name))
+      const list: MatEntry[] = found.map((f, i) => {
+        const rec = f.mat as unknown as Record<string, THREE.Texture | null | undefined>
+        const orig: Partial<Record<TextureSlot, THREE.Texture | null>> = {}
+        for (const slot of TEXTURE_SLOTS) orig[slot] = rec[slot] ?? null
+        return { key: keys[i], mat: f.mat, base: snapshotMaterial(f.mat as unknown as EditableMaterial), orig }
+      })
+      entries.current = list
+      st.setMaterials(list.map((e, i) => ({ ...e.base, key: e.key, name: found[i].name || `Material ${i + 1}` })))
+      if (st.assets.length > 0) {
+        st.setTextureAssign(autoAssign(
+          list.map((e, i) => ({ key: e.key, name: found[i].name, has: e.base.slots })),
+          st.assets.map((a) => a.name),
+        ))
+      }
+    })()
+    return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gltf])
+
+  // Apply Phase 3 body-part hide/show toggles onto the base body meshes.
+  useEffect(() => {
+    const partSet = new Set(hiddenBodyParts)
+    const meshSet = new Set(hiddenMeshes)
+    applyBodyPartVisibility(gltf.scene, partSet, meshSet)
+  }, [gltf.scene, hiddenBodyParts, hiddenMeshes])
 
   // Apply colour/PBR edits, wireframe and swapped textures to the real materials.
   useEffect(() => {
     const v = ++version.current
     const urlByName = new Map(assets.map((a) => [a.name, a.url]))
-    const getTexture = (url: string, srgb: boolean): Promise<THREE.Texture> => {
-      const cacheKey = `${url}|${srgb ? 's' : 'l'}`
+    const getTexture = (texUrl: string, srgb: boolean): Promise<THREE.Texture> => {
+      const cacheKey = `${texUrl}|${srgb ? 's' : 'l'}`
       let p = textures.current.get(cacheKey)
       if (!p) {
-        p = new THREE.TextureLoader().loadAsync(url).then((tex) => {
+        p = new THREE.TextureLoader().loadAsync(texUrl).then((tex) => {
           tex.flipY = false // glTF UVs expect un-flipped images
           tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
           tex.wrapS = tex.wrapT = THREE.RepeatWrapping
-          tex.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy())
+          tex.anisotropy = Math.min(maxAnisotropy, gl.capabilities.getMaxAnisotropy())
           return tex
         })
         textures.current.set(cacheKey, p)
@@ -102,14 +255,14 @@ function Model({ url, onReady }: { url: string; onReady: (b: { height: number; r
       for (const slot of TEXTURE_SLOTS) {
         if (!(slot in rec)) continue
         const name = assign[slot]
-        const url = name ? urlByName.get(name) : undefined
-        if (!url) {
+        const texUrl = name ? urlByName.get(name) : undefined
+        if (!texUrl) {
           const orig = e.orig[slot] ?? null
           if (rec[slot] !== orig) { rec[slot] = orig; e.mat.needsUpdate = true }
           continue
         }
         assigned.push(slot)
-        getTexture(url, SRGB_SLOTS.includes(slot)).then((tex) => {
+        getTexture(texUrl, SRGB_SLOTS.includes(slot)).then((tex) => {
           if (!alive.current || v !== version.current) return
           if (rec[slot] !== tex) { rec[slot] = tex; e.mat.needsUpdate = true }
         }).catch(() => {
@@ -120,7 +273,7 @@ function Model({ url, onReady }: { url: string; onReady: (b: { height: number; r
       applyMaterialEdit(editable, e.base, materialEdits[e.key], assigned)
       applyWireframe(editable, wireframe)
     }
-  }, [gltf, materialEdits, textureAssign, assets, wireframe, gl])
+  }, [gltf, materialEdits, textureAssign, assets, wireframe, gl, maxAnisotropy])
 
   useEffect(() => {
     alive.current = true
@@ -145,13 +298,33 @@ function Model({ url, onReady }: { url: string; onReady: (b: { height: number; r
   // Play/pause and speed apply to the whole mixer.
   useEffect(() => { mixer.timeScale = playing ? speed : 0 }, [mixer, playing, speed])
 
-  // Dispose cached GLTF when the model is replaced.
-  useEffect(() => () => useGLTF.clear(url), [url])
+  // Properly free GPU buffers and clear cache when the model is replaced.
+  useEffect(() => () => {
+    disposeObject3D(gltf.scene)
+    useGLTF.clear(url)
+  }, [gltf.scene, url])
 
   return (
     <group ref={group}>
       <group scale={fit.scale} position={fit.offset}>
         <primitive object={gltf.scene} />
+        {outfits.map((outfit) => (
+          <ErrorBoundary
+            key={outfit.id}
+            onError={(msg) => updateOutfit(outfit.id, { status: 'error', error: msg })}
+          >
+            <Suspense fallback={null}>
+              <OutfitModel
+                outfit={outfit}
+                baseRoot={gltf.scene}
+                baseBones={baseBones}
+                maxAnisotropy={maxAnisotropy}
+                wireframe={wireframe}
+                onRetargetedClips={handleRetargetedClips}
+              />
+            </Suspense>
+          </ErrorBoundary>
+        ))}
       </group>
     </group>
   )
@@ -178,33 +351,39 @@ function Capture() {
   return null
 }
 
-/** Glow: renders the scene through a bloom pass. Mounted only while bloom is switched on. */
-function Bloom() {
+/** Glow: renders the scene through a bloom pass with adaptive resolution/MSAA for large files. */
+function Bloom({ profile }: { profile: RenderProfile }) {
   const { gl, scene, camera, size } = useThree()
   const strength = useStore((s) => s.bloomStrength)
   const radius = useStore((s) => s.bloomRadius)
   const threshold = useStore((s) => s.bloomThreshold)
 
+  const samples = gl.capabilities.isWebGL2 ? profile.bloomSamples : 0
+  const scale = profile.bloomScale
+
   const fx = useMemo(() => {
     const dpr = gl.getPixelRatio()
-    const target = new THREE.WebGLRenderTarget(
-      Math.max(1, Math.floor(size.width * dpr)), Math.max(1, Math.floor(size.height * dpr)),
-      { type: THREE.HalfFloatType, samples: 4 },
-    )
+    const w = Math.max(1, Math.floor(size.width * dpr))
+    const h = Math.max(1, Math.floor(size.height * dpr))
+    const target = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples })
     const composer = new EffectComposer(gl, target)
     composer.addPass(new RenderPass(scene, camera))
-    const bloom = new UnrealBloomPass(new THREE.Vector2(size.width, size.height), 0.6, 0.4, 0.9)
+    const bloom = new UnrealBloomPass(
+      new THREE.Vector2(Math.max(1, Math.floor(size.width * scale)), Math.max(1, Math.floor(size.height * scale))),
+      0.6, 0.4, 0.9,
+    )
     composer.addPass(bloom)
     composer.addPass(new OutputPass())
-    return { composer, bloom }
+    return { composer, bloom, target }
     // size is applied by the effect below so the composer is not rebuilt on every resize
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gl, scene, camera])
+  }, [gl, scene, camera, samples, scale])
 
   useEffect(() => {
     fx.composer.setPixelRatio(gl.getPixelRatio())
     fx.composer.setSize(size.width, size.height)
-  }, [fx, gl, size.width, size.height])
+    fx.bloom.resolution.set(Math.max(1, Math.floor(size.width * scale)), Math.max(1, Math.floor(size.height * scale)))
+  }, [fx, gl, size.width, size.height, scale])
 
   useEffect(() => {
     fx.bloom.strength = strength
@@ -217,6 +396,7 @@ function Bloom() {
     return () => {
       setCaptureRender(null)
       fx.bloom.dispose()
+      fx.target.dispose()
       fx.composer.dispose()
     }
   }, [fx])
@@ -280,7 +460,7 @@ function Particles() {
     height={bounds.height} radius={bounds.radius} />
 }
 
-function Rig({ height }: { height: number }) {
+function Rig({ height, isSoftwareGl }: { height: number; isSoftwareGl: boolean }) {
   const ref = useRef<OrbitControlsImpl>(null)
   const camera = useThree((s) => s.camera)
   const resetNonce = useStore((s) => s.resetNonce)
@@ -303,55 +483,91 @@ function Rig({ height }: { height: number }) {
   }, [camera, zoomNonce])
 
   return (
-    <OrbitControls ref={ref} makeDefault enableDamping dampingFactor={0.08}
+    <OrbitControls ref={ref} makeDefault enableDamping={!isSoftwareGl} dampingFactor={0.08}
       minDistance={MIN_DISTANCE} maxDistance={MAX_DISTANCE} maxPolarAngle={Math.PI * 0.499}
-      autoRotate={autoRotate} autoRotateSpeed={1.2} />
+      autoRotate={autoRotate && !isSoftwareGl} autoRotateSpeed={1.2} />
   )
 }
 
 export default function Scene() {
-  const { source, env, exposure, shadows, grid, background, bloom } = useStore()
+  const source = useStore((s) => s.source)
+  const stats = useStore((s) => s.stats)
+  const env = useStore((s) => s.env)
+  const exposure = useStore((s) => s.exposure)
+  const shadows = useStore((s) => s.shadows)
+  const grid = useStore((s) => s.grid)
+  const background = useStore((s) => s.background)
+  const bloom = useStore((s) => s.bloom)
+  const qualityMode = useStore((s) => s.qualityMode)
+  const fullscreen = useStore((s) => s.fullscreen)
   const setError = useStore((s) => s.setError)
   const setBounds = useStore((s) => s.setBounds)
   const height = useStore((s) => s.bounds.height)
+  const outfitCount = useStore((s) => s.outfits.length)
+  const visibleOutfits = useStore((s) => s.outfits.filter((o) => o.visible).length)
+  const hiddenCount = useStore((s) => s.hiddenBodyParts.length + s.hiddenMeshes.length)
+
+  const isSoftwareGl = useMemo(() => detectSoftwareGl(), [])
+  const profile = useMemo(
+    () => computeRenderProfile({
+      bytes: source?.bytes ?? 0,
+      triangles: stats?.triangles ?? 0,
+      mode: qualityMode,
+      fullscreen: fullscreen !== 'off',
+      devicePixelRatio: typeof window !== 'undefined' ? window.devicePixelRatio : 1,
+      isSoftwareGl,
+    }),
+    [source?.bytes, stats?.triangles, qualityMode, fullscreen, isSoftwareGl],
+  )
+
+  const shadowKey = `${source?.url ?? 'none'}-${profile.contactShadowResolution}-${outfitCount}-${visibleOutfits}-${hiddenCount}`
 
   return (
     <Canvas
-      key={source?.url ?? 'empty'}
       camera={{ position: HOME.toArray(), fov: 40, near: 0.05, far: 200 }}
-      dpr={[1, 2]}
-      gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
+      dpr={profile.dpr}
+      gl={{
+        antialias: !isSoftwareGl,
+        powerPreference: 'high-performance',
+        toneMapping: THREE.ACESFilmicToneMapping,
+      }}
       onCreated={({ gl }) => { gl.toneMappingExposure = exposure }}
       style={{ background }}
     >
       <color attach="background" args={[background]} />
+      <DprSync value={profile.dpr} />
       <ExposureSync value={exposure} />
       <Suspense fallback={null}>
         <Environment preset={env} />
-        <directionalLight position={[3, 5, 2]} intensity={0.6} />
-        {source && (
-          <ErrorBoundary onError={setError}>
-            <Suspense fallback={null}>
-              <Model url={source.url} onReady={setBounds} />
-            </Suspense>
-          </ErrorBoundary>
-        )}
       </Suspense>
+      <directionalLight position={[3, 5, 2]} intensity={0.6} />
+      {source && (
+        <ErrorBoundary key={source.url} onError={setError}>
+          <Suspense fallback={null}>
+            <Model url={source.url} maxAnisotropy={profile.maxAnisotropy} onReady={setBounds} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
       {source && <Particles />}
-      {shadows && <ContactShadows position={[0, 0.001, 0]} opacity={0.55} scale={8} blur={2.4} far={3} />}
+      {shadows && (
+        <ContactShadows
+          key={shadowKey}
+          position={[0, 0.001, 0]}
+          opacity={0.55}
+          scale={8}
+          blur={2.4}
+          far={3}
+          frames={profile.contactShadowFrames}
+          resolution={profile.contactShadowResolution}
+        />
+      )}
       {grid && (
         <Grid position={[0, 0, 0]} args={[20, 20]} cellSize={0.5} sectionSize={2.5}
           cellColor="#2a3144" sectionColor="#3d4764" fadeDistance={14} fadeStrength={1.5} infiniteGrid />
       )}
-      <Rig height={height} />
-      {bloom && <Bloom />}
+      <Rig height={height} isSoftwareGl={isSoftwareGl} />
+      {bloom && !isSoftwareGl && <Bloom profile={profile} />}
       <Capture />
     </Canvas>
   )
-}
-
-function ExposureSync({ value }: { value: number }) {
-  const gl = useThree((s) => s.gl)
-  useEffect(() => { gl.toneMappingExposure = value }, [gl, value])
-  return null
 }

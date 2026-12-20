@@ -25,7 +25,10 @@
 | PNG screenshot (includes bloom) | DONE | Scene.tsx Capture |
 | Error handling (bad file / damaged ZIP / load failure) | DONE | ErrorBoundary.tsx, App.tsx toast |
 | GitHub Pages auto-deploy | DONE | .github/workflows/deploy.yml |
-| Outfit system | TODO (Phase 3) | |
+| Outfit system (skeleton bind, outfit picker, show/hide, remove) | DONE | lib/outfits.ts, Scene.tsx, Panel.tsx |
+| Body-part hide/show groups + individual mesh toggles (anti-clipping) | DONE | lib/outfits.ts, Scene.tsx, Panel.tsx |
+| Shared animation retargeting across outfits (exact + normalized + Blender `.L/.R`) | DONE | lib/outfits.ts, Scene.tsx |
+| Large-file & full screen smooth performance mode (auto/smooth/high, baked shadows, GPU disposal) | DONE | lib/perf.ts, Scene.tsx, styles.css |
 | GLB / OBJ export | TODO (Phase 4) | |
 | FBX / OBJ import | TODO (idea) | |
 | Image-to-3D | TODO (Phase 5) | |

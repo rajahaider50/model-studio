@@ -1,6 +1,6 @@
 # Model Studio
 
-Browser 3D model studio (Phase 2: viewer, ZIP opening, full screen, effects, material editor). React + TypeScript + Three.js.
+Browser 3D model studio (Phase 3: viewer, ZIP opening, full screen, effects, material editor, smooth large-file mode, character outfits & retargeting). React + TypeScript + Three.js.
 
 ```bash
 npm install

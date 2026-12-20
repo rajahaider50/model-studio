@@ -5,6 +5,7 @@ import Panel from './components/Panel'
 import ViewerBar from './components/ViewerBar'
 import { useStore } from './store'
 import { prepareModel, BundleError } from './lib/bundle'
+import { HEAVY_MODEL_BYTES } from './lib/perf'
 
 const ACCEPT = '.glb,.gltf,.bin,.zip,.png,.jpg,.jpeg,.webp,model/gltf-binary,model/gltf+json,application/zip'
 
@@ -21,7 +22,8 @@ export default function App() {
     try {
       const m = await prepareModel(files)
       setSource({ url: m.url, name: m.name, bytes: m.bytes, revoke: true, extraUrls: m.extraUrls, assets: m.assets })
-      setNotice(m.notice)
+      const perfHint = m.bytes >= HEAVY_MODEL_BYTES ? '. Large file detected — Smooth mode active.' : ''
+      setNotice(`${m.notice}${perfHint}`)
     } catch (e) {
       setError(e instanceof BundleError ? e.message : `Could not open this file. ${e instanceof Error ? e.message : ''}`)
     }

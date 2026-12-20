@@ -1,12 +1,18 @@
 import { useRef, useState } from 'react'
-import { Camera, Film, Info, Palette, Pause, Play, RotateCcw, SlidersHorizontal, Sparkles } from 'lucide-react'
-import { BACKGROUNDS, ENV_PRESETS, useStore, type EnvPreset, type ParticlePreset } from '../store'
+import {
+  Camera, Eye, EyeOff, Film, FolderPlus, Info, Palette, Pause, Play,
+  RotateCcw, Shirt, SlidersHorizontal, Sparkles, Trash2,
+} from 'lucide-react'
+import { BACKGROUNDS, ENV_PRESETS, useStore, type EnvPreset, type ParticlePreset, type QualityMode } from '../store'
 import { formatBytes, formatNumber } from '../lib/files'
 import { PARTICLE_PRESETS, RANGES, SLOT_LABELS, TEXTURE_SLOTS } from '../lib/constants'
 import { buildLook, parseLook, serializeLook } from '../lib/look'
 import { downloadBlob } from '../lib/download'
+import { BundleError, prepareModel } from '../lib/bundle'
+import { HEAVY_MODEL_BYTES, HEAVY_TRIANGLES } from '../lib/perf'
 
-type Tab = 'animation' | 'scene' | 'effects' | 'materials' | 'info'
+type Tab = 'animation' | 'scene' | 'effects' | 'materials' | 'outfits' | 'info'
+const OUTFIT_ACCEPT = '.glb,.gltf,.bin,.zip,.png,.jpg,.jpeg,.webp,model/gltf-binary,model/gltf+json,application/zip'
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -60,8 +66,9 @@ function AnimationTab() {
 }
 
 function SceneTab() {
-  const { env, exposure, shadows, grid, autoRotate, background } = useStore()
-  const { set } = useStore()
+  const { env, exposure, shadows, grid, autoRotate, background, qualityMode, source, stats } = useStore()
+  const { set, setQualityMode } = useStore()
+  const autoSmooth = qualityMode === 'auto' && ((source?.bytes ?? 0) >= HEAVY_MODEL_BYTES || (stats?.triangles ?? 0) >= HEAVY_TRIANGLES)
   return (
     <>
       <Row label="Lighting">
@@ -73,6 +80,16 @@ function SceneTab() {
         <input type="range" min="0.2" max="2.5" step="0.05" value={exposure}
           onChange={(e) => set({ exposure: Number(e.target.value) })} aria-label="Exposure" />
       </Row>
+      <Row label="Quality">
+        <select value={qualityMode} onChange={(e) => setQualityMode(e.target.value as QualityMode)} aria-label="Render quality">
+          <option value="auto">Auto (recommended)</option>
+          <option value="smooth">Smooth (best FPS)</option>
+          <option value="high">High quality</option>
+        </select>
+      </Row>
+      {autoSmooth && (
+        <p className="perf-note">Large model detected — Smooth mode active automatically to reduce lag.</p>
+      )}
       <Row label="Display">
         <Toggle on={shadows} onClick={() => set({ shadows: !shadows })}>Shadow</Toggle>
         <Toggle on={grid} onClick={() => set({ grid: !grid })}>Grid</Toggle>
@@ -220,6 +237,174 @@ function MaterialsTab() {
   )
 }
 
+function OutfitsTab() {
+  const source = useStore((s) => s.source)
+  const outfits = useStore((s) => s.outfits)
+  const baseBones = useStore((s) => s.baseBones)
+  const bodyParts = useStore((s) => s.bodyParts)
+  const hiddenBodyParts = useStore((s) => s.hiddenBodyParts)
+  const hiddenMeshes = useStore((s) => s.hiddenMeshes)
+  const { addOutfit, toggleOutfit, removeOutfit, clearOutfits, toggleBodyPart, toggleMeshVisibility, resetBodyVisibility, setError, setNotice } = useStore()
+  const input = useRef<HTMLInputElement>(null)
+  const [busy, setBusy] = useState(false)
+
+  const handleAdd = async (files: File[]) => {
+    if (files.length === 0) return
+    setBusy(true)
+    try {
+      const m = await prepareModel(files)
+      const id = `outfit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+      addOutfit({
+        id,
+        name: m.name,
+        url: m.url,
+        bytes: m.bytes,
+        extraUrls: [...m.extraUrls, ...m.assets.map((a) => a.url)],
+      })
+      setNotice(`Added outfit "${m.name}". Binding to character skeleton…`)
+    } catch (e) {
+      setError(e instanceof BundleError ? e.message : `Could not open outfit file. ${e instanceof Error ? e.message : ''}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!source) return <p className="hint">Load a base character model first to add outfits or hide body parts.</p>
+
+  const hiddenCount = hiddenBodyParts.length + hiddenMeshes.length
+  const allMeshes = bodyParts.flatMap((g) => g.meshNames)
+
+  return (
+    <>
+      <Row label="Outfits">
+        <button type="button" className="chip on" disabled={busy} onClick={() => input.current?.click()}>
+          <FolderPlus size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />
+          {busy ? 'Opening…' : 'Add outfit'}
+        </button>
+        {outfits.length > 1 && (
+          <button type="button" className="chip" onClick={clearOutfits}>Clear all</button>
+        )}
+        <input
+          ref={input}
+          type="file"
+          accept={OUTFIT_ACCEPT}
+          multiple
+          hidden
+          onChange={(ev) => { void handleAdd(Array.from(ev.target.files ?? [])); ev.target.value = '' }}
+        />
+      </Row>
+      <p className="hint tight">
+        {baseBones.length > 0
+          ? `Base skeleton: ${formatNumber(baseBones.length)} bones`
+          : 'Base model has no skeleton — outfits attach at model origin'}
+      </p>
+
+      {outfits.length === 0 ? (
+        <p className="hint">Add a .glb, .gltf or .zip outfit exported with matching bone names. Outfit animations retarget automatically.</p>
+      ) : (
+        <div className="outfit-list" aria-label="Loaded outfits">
+          {outfits.map((o) => {
+            const m = o.boneMatch
+            let meta = 'Binding…'
+            let metaClass = 'outfit-meta'
+            if (o.status === 'error') {
+              meta = o.error || 'Failed to load outfit.'
+              metaClass = 'outfit-meta err'
+            } else if (o.status === 'ready' && m) {
+              if (m.totalSkinned === 0) {
+                meta = 'Static mesh (no skeleton) · attached to root'
+              } else if (m.exactMatch) {
+                meta = `Matched ${m.matchedBones}/${m.totalOutfitBones} bones`
+                metaClass = 'outfit-meta ok'
+              } else {
+                meta = `Partial match ${m.matchedBones}/${m.totalOutfitBones} bones · ${m.missingBones.length} unmatched`
+              }
+              if (o.clipNames.length > 0) {
+                meta += ` · ${o.clipNames.length} clip${o.clipNames.length === 1 ? '' : 's'} retargeted`
+              }
+            }
+            return (
+              <div key={o.id} className="outfit-item">
+                <div className="outfit-info">
+                  <div className="outfit-name" title={o.name}>{o.name} ({formatBytes(o.bytes)})</div>
+                  <div className={metaClass}>{meta}</div>
+                </div>
+                <div className="outfit-actions">
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => toggleOutfit(o.id)}
+                    aria-label={o.visible ? `Hide ${o.name}` : `Show ${o.name}`}
+                    aria-pressed={o.visible}
+                  >
+                    {o.visible ? <Eye size={17} /> : <EyeOff size={17} />}
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => removeOutfit(o.id)}
+                    aria-label={`Remove ${o.name}`}
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      <p className="hint tight">Body parts (hide to stop clipping)</p>
+      {bodyParts.length === 0 ? (
+        <p className="hint">Reading character parts…</p>
+      ) : (
+        <>
+          <div className="part-chips">
+            {bodyParts.map((group) => {
+              const hidden = hiddenBodyParts.includes(group.id)
+              return (
+                <button
+                  key={group.id}
+                  type="button"
+                  className={`chip${hidden ? ' hidden-part' : ' on'}`}
+                  aria-pressed={!hidden}
+                  onClick={() => toggleBodyPart(group.id)}
+                >
+                  {group.label} ({group.meshCount})
+                </button>
+              )
+            })}
+            {hiddenCount > 0 && (
+              <button type="button" className="chip" onClick={resetBodyVisibility}>Show all</button>
+            )}
+          </div>
+          {allMeshes.length > 1 && (
+            <details className="mesh-details">
+              <summary>Individual meshes ({allMeshes.length})</summary>
+              <div className="mesh-grid">
+                {allMeshes.map((name) => {
+                  const hidden = hiddenMeshes.includes(name)
+                  return (
+                    <button
+                      key={name}
+                      type="button"
+                      className={`chip small${hidden ? ' hidden-part' : ''}`}
+                      aria-pressed={!hidden}
+                      onClick={() => toggleMeshVisibility(name)}
+                    >
+                      {name}
+                    </button>
+                  )
+                })}
+              </div>
+            </details>
+          )}
+        </>
+      )}
+    </>
+  )
+}
+
 function InfoTab() {
   const { stats, source } = useStore()
   if (!source) return <p className="hint">Load a model to see its details.</p>
@@ -250,6 +435,7 @@ export default function Panel() {
     { id: 'scene', label: 'Scene', icon: <SlidersHorizontal size={16} /> },
     { id: 'effects', label: 'Effects', icon: <Sparkles size={16} /> },
     { id: 'materials', label: 'Materials', icon: <Palette size={16} /> },
+    { id: 'outfits', label: 'Outfits', icon: <Shirt size={16} /> },
     { id: 'info', label: 'Details', icon: <Info size={16} /> },
   ]
   return (
@@ -268,6 +454,7 @@ export default function Panel() {
         {tab === 'scene' && <SceneTab />}
         {tab === 'effects' && <EffectsTab />}
         {tab === 'materials' && <MaterialsTab />}
+        {tab === 'outfits' && <OutfitsTab />}
         {tab === 'info' && <InfoTab />}
       </div>
     </section>

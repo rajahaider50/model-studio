@@ -75,4 +75,57 @@ describe('Panel (client render)', () => {
     expect(el.querySelector('input[aria-label="Roughness"]')).toBeTruthy()
     await act(async () => root.unmount())
   })
+
+  it('scene tab switches render quality mode', async () => {
+    const { el, root } = await mount()
+    const tab = [...el.querySelectorAll('button[role="tab"]')].find((b) => b.textContent === 'Scene') as HTMLButtonElement
+    await act(async () => tab.click())
+    const select = el.querySelector('select[aria-label="Render quality"]') as HTMLSelectElement
+    expect(select).toBeTruthy()
+    await act(async () => {
+      select.value = 'smooth'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(useStore.getState().qualityMode).toBe('smooth')
+    await act(async () => root.unmount())
+  })
+
+  it('outfits tab displays loaded outfits, toggles visibility, and toggles body parts', async () => {
+    useStore.getState().setSource({ url: 'base', name: 'hero.glb', bytes: 1024, revoke: false })
+    useStore.getState().setBaseRig(['Hips', 'Spine', 'Head'], [
+      { id: 'head', label: 'Head', meshNames: ['Head_Mesh'], meshCount: 1 },
+      { id: 'torso', label: 'Torso', meshNames: ['Torso_Mesh'], meshCount: 1 },
+    ])
+    useStore.getState().addOutfit({ id: 'o1', name: 'jacket.glb', url: 'blob:j', bytes: 2048 })
+    useStore.getState().updateOutfit('o1', {
+      status: 'ready',
+      boneMatch: { boundMeshes: 1, totalSkinned: 1, matchedBones: 3, totalOutfitBones: 3, missingBones: [], exactMatch: true },
+      clipNames: ['Walk'],
+      retargetedTracks: 12,
+    })
+
+    const { el, root } = await mount()
+    const tab = [...el.querySelectorAll('button[role="tab"]')].find((b) => b.textContent === 'Outfits') as HTMLButtonElement
+    await act(async () => tab.click())
+    expect(el.textContent).toContain('jacket.glb')
+    expect(el.textContent).toContain('Matched 3/3 bones')
+    expect(el.textContent).toContain('1 clip retargeted')
+
+    const hideBtn = el.querySelector('button[aria-label="Hide jacket.glb"]') as HTMLButtonElement
+    await act(async () => hideBtn.click())
+    expect(useStore.getState().outfits[0].visible).toBe(false)
+
+    const torsoChip = [...el.querySelectorAll('button.chip')].find((b) => b.textContent === 'Torso (1)') as HTMLButtonElement
+    await act(async () => torsoChip.click())
+    expect(useStore.getState().hiddenBodyParts).toEqual(['torso'])
+
+    const showAll = [...el.querySelectorAll('button.chip')].find((b) => b.textContent === 'Show all') as HTMLButtonElement
+    await act(async () => showAll.click())
+    expect(useStore.getState().hiddenBodyParts).toEqual([])
+
+    await act(async () => {
+      useStore.getState().setSource(null)
+      root.unmount()
+    })
+  })
 })

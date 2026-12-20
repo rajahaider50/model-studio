@@ -11,12 +11,12 @@ ZIP / .gltf opening, big files, automatic texture matching, full screen viewer.
 ## Phase 2 — Effects & look — DONE
 Bloom (three's own EffectComposer, no new dependency), material editor, texture swap, particles (4 presets), look save/load, wireframe.
 
-## Phase 3 — Character outfits — NEXT
+## Phase 3 — Character outfits — DONE
 1. Base-body GLB + separate outfit GLBs sharing one skeleton (same bone names). Outfit picker UI.
-2. Hide/show body parts to avoid clipping (mesh-name groups).
-3. Shared animation retargeting across outfits.
+2. Hide/show body parts to avoid clipping (mesh-name groups + individual mesh toggles).
+3. Shared animation retargeting across outfits (supports exact, normalized, Mixamo, and Blender `.L`/`.R` names).
 
-## Phase 4 — Export
+## Phase 4 — Export — NEXT
 1. Export current model as GLB (three `GLTFExporter`), including applied material edits.
 2. OBJ export for Mixamo upload; PNG turntable frames.
 
