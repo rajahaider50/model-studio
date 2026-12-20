@@ -151,7 +151,7 @@ export default function GenerateTab() {
     <>
       <Row label="Reference">
         <button type="button" className="chip on" disabled={running} onClick={() => fileInput.current?.click()}>
-          <ImagePlus size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />
+          <ImagePlus size={14} className="inline-ico" aria-hidden="true" />
           {imageFile ? 'Change image' : 'Pick image'}
         </button>
         {imageFile && <span className="gen-file">{imageFile.name} ({formatBytes(imageFile.size)})</span>}
@@ -265,7 +265,7 @@ export default function GenerateTab() {
         )}
         {lastResult && (
           <button type="button" className="chip on" onClick={() => downloadBlob(lastResult.blob, lastResult.filename)}>
-            <Download size={14} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+            <Download size={14} className="inline-ico" aria-hidden="true" />
             Download {lastResult.format.toUpperCase()}
           </button>
         )}

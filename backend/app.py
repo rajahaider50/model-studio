@@ -104,7 +104,7 @@ def _r2_client(settings: Settings):
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     cfg = settings or load_settings()
-    app = FastAPI(title="Model Studio API", version="0.6.0")
+    app = FastAPI(title="Model Studio API", version="0.7.0")
 
     if cfg.allowed_origins:
         app.add_middleware(
@@ -143,7 +143,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def health():
         return {
             "status": "ok",
-            "version": "0.6.0",
+            "version": "0.7.0",
             "services": {
                 "supabase": cfg.supabase_configured,
                 "r2": cfg.r2_configured,
@@ -231,6 +231,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         headers = {
             "Authorization": f"Bearer {user['token']}",
             "apikey": cfg.supabase_anon_key,
+            "Prefer": "return=representation",
         }
         async with httpx.AsyncClient(timeout=15.0) as client:
             res = await client.delete(
@@ -239,6 +240,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         if res.status_code >= 400:
             raise HTTPException(status_code=502, detail="Failed to delete project.")
+        deleted_rows = res.json() if res.content else []
+        if isinstance(deleted_rows, list) and len(deleted_rows) == 0:
+            raise HTTPException(status_code=404, detail="Project not found.")
+        if cfg.r2_configured and isinstance(deleted_rows, list):
+            prefix = f"users/{user['id']}/"
+            for row in deleted_rows:
+                key = row.get("object_key") if isinstance(row, dict) else None
+                if isinstance(key, str) and ".." not in key and key.startswith(prefix):
+                    try:
+                        s3 = _r2_client(cfg)
+                        s3.delete_object(Bucket=cfg.r2_bucket, Key=key)
+                    except Exception:
+                        pass
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
     @app.post("/api/rig-job")

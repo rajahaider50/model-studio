@@ -104,7 +104,7 @@ export default function ExportTab() {
             aria-pressed={includeAnimations}
             onClick={() => setIncludeAnimations((v) => !v)}
           >
-            <Film size={13} style={{ verticalAlign: '-2px', marginRight: 5 }} />
+            <Film size={13} className="inline-ico" aria-hidden="true" />
             Animations ({clipCount})
           </button>
         )}
@@ -133,7 +133,7 @@ export default function ExportTab() {
       </Row>
       <Row label="">
         <button type="button" className="chip on" disabled={!!busy} onClick={() => void runTurntable()}>
-          <Images size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />
+          <Images size={14} className="inline-ico" aria-hidden="true" />
           {busy === 'turntable' && progress ? progress : 'Export turntable ZIP'}
         </button>
       </Row>

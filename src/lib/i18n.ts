@@ -171,6 +171,7 @@ const EN = {
   cloudConfirmEmail: 'Account created. Check your email to confirm before signing in.',
   cloudSavedNotice: 'Saved model to Cloudflare R2 and Supabase.',
   cloudLoadedNotice: 'Loaded project from cloud storage.',
+  cloudLoadedWithLookNotice: 'Loaded project and saved look from cloud storage.',
   cloudDeletedNotice: 'Project deleted.',
   cloudCleanedNotice: 'Blender cleanup complete — loaded optimized model.',
 } as const
@@ -341,6 +342,7 @@ const UR: Record<TranslationKey, string> = {
   cloudConfirmEmail: 'اکاؤنٹ بن گیا۔ سائن ان سے پہلے ای میل کی تصدیق کریں۔',
   cloudSavedNotice: 'ماڈل Cloudflare R2 اور Supabase میں محفوظ ہو گیا۔',
   cloudLoadedNotice: 'پروجیکٹ کلاؤڈ سے لوڈ ہو گیا۔',
+  cloudLoadedWithLookNotice: 'پروجیکٹ اور محفوظ لُک کلاؤڈ سے لوڈ ہو گئے۔',
   cloudDeletedNotice: 'پروجیکٹ حذف ہو گیا۔',
   cloudCleanedNotice: 'Blender کلین اپ مکمل — بہتر ماڈل لوڈ ہو گیا۔',
 }

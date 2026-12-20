@@ -45,10 +45,10 @@ When you want cloud accounts, project saving, or headless Blender cleanup, conne
    - `R2_ACCOUNT_ID`
    - `R2_ACCESS_KEY_ID`
    - `R2_SECRET_ACCESS_KEY`
-   - `R2_BUCKET_NAME`
-   - `R2_ENDPOINT_URL` (optional; auto-derived from `R2_ACCOUNT_ID`)
+   - `R2_BUCKET`
+   - `R2_MAX_UPLOAD_BYTES` (optional; defaults to `629145600` = 600 MB)
 
-All object keys are strictly scoped server-side to `users/{user_id}/...`.
+The endpoint URL (`https://{R2_ACCOUNT_ID}.r2.cloudflarestorage.com`) is derived automatically. All object keys are strictly scoped server-side to `users/{user_id}/...`. Deleting a project also removes its object from R2.
 
 ---
 
@@ -60,7 +60,7 @@ All object keys are strictly scoped server-side to `users/{user_id}/...`.
 4. Add environment variables from `backend/.env.example`:
    - `ALLOWED_ORIGINS` = `https://YOUR_USER.github.io,http://localhost:3000`
    - `SUPABASE_URL`, `SUPABASE_ANON_KEY`
-   - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`
+   - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`
    - `BLENDER_SPACE_URL` (optional) and `BLENDER_API_TOKEN` (optional)
 5. Deploy and copy the generated HTTPS URL (e.g., `https://model-studio-api.up.railway.app`) into `VITE_API_BASE_URL` or paste it directly into the **Cloud** tab in the app.
 6. Test health with `GET https://<your-api>/health`.
@@ -72,8 +72,9 @@ All object keys are strictly scoped server-side to `users/{user_id}/...`.
 1. Create a new **Space** on `https://huggingface.co/new-space` → SDK: **Docker** → Hardware: **CPU basic (Free)**.
 2. Upload all files inside `blender-space/`:
    - `Dockerfile`, `requirements.txt`, `server.py`, `process_model.py`, `README.md`
-3. Optional security: add Space Secret `BLENDER_API_TOKEN` (if calling via Railway backend proxy).
-   - If you want to call the Space **directly from the browser's Cloud tab**, leave `BLENDER_API_TOKEN` unset and paste the Space HTTPS URL into `VITE_BLENDER_SPACE_URL` (or **Cloud → Blender Space**).
+3. Optional security & CORS variables in the Hugging Face Space settings:
+   - Add Space Secret `BLENDER_API_TOKEN` if calling via Railway backend proxy.
+   - If you want to call the Space **directly from the browser's Cloud tab**, leave `BLENDER_API_TOKEN` unset, set `ALLOWED_ORIGINS` (e.g. `https://YOUR_USER.github.io,http://localhost:3000`), and paste the Space HTTPS URL into `VITE_BLENDER_SPACE_URL` (or **Cloud → Blender Space**).
 4. Supported operations in `blender-space/process_model.py`:
    - Import `.glb`, `.gltf`, `.obj`
    - Merge duplicate vertices (`remove_doubles`)

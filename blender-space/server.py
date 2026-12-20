@@ -18,7 +18,7 @@ ALLOWED_ORIGINS = [
     x.strip() for x in os.getenv("ALLOWED_ORIGINS", "").split(",") if x.strip()
 ]
 
-app = FastAPI(title="Model Studio Blender Worker", version="0.6.0")
+app = FastAPI(title="Model Studio Blender Worker", version="0.7.0")
 
 if ALLOWED_ORIGINS:
     app.add_middleware(

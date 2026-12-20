@@ -17,7 +17,7 @@ import {
   type CloudSession,
 } from '../lib/cloud'
 import { getExportHandlers } from '../lib/exportBridge'
-import { buildLook } from '../lib/look'
+import { buildLook, parseLook } from '../lib/look'
 import { formatBytes } from '../lib/files'
 import { t } from '../lib/i18n'
 import { useStore } from '../store'
@@ -25,7 +25,7 @@ import { useStore } from '../store'
 export default function CloudTab() {
   const lang = useStore((s) => s.lang)
   const source = useStore((s) => s.source)
-  const { setSource, setError, setNotice } = useStore()
+  const { setSource, setError, setNotice, applyLook } = useStore()
 
   // Editable in-memory config initialized from src/config/services.ts (.env VITE_* vars)
   const [cfg, setCfg] = useState<CloudServiceConfig>(() => ({ ...DEFAULT_SERVICE_CONFIG }))
@@ -165,7 +165,15 @@ export default function CloudTab() {
         bytes: blob.size,
         revoke: true,
       })
-      setNotice(t(lang, 'cloudLoadedNotice'))
+      let lookRestored = false
+      if (proj.look_json) {
+        const parsed = parseLook(JSON.stringify(proj.look_json))
+        if (parsed.ok) {
+          applyLook(parsed.look)
+          lookRestored = true
+        }
+      }
+      setNotice(lookRestored ? t(lang, 'cloudLoadedWithLookNotice') : t(lang, 'cloudLoadedNotice'))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load cloud project.')
     } finally {
