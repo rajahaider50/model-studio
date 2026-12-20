@@ -32,5 +32,10 @@
 | GLB export (material edits, outfits, optional animations) | DONE | lib/export.ts, lib/exportBridge.ts, ExportTab.tsx |
 | OBJ export for Mixamo + PNG turntable frames (ZIP) | DONE | lib/export.ts, lib/zipWrite.ts, ExportTab.tsx |
 | Image-to-3D (free HF Spaces: Hunyuan3D-2, TRELLIS, TripoSR, InstantMesh, fallback chain) | DONE | lib/providers/*, GenerateTab.tsx |
+| Accounts & cloud storage (Railway FastAPI, Supabase Auth/RLS, Cloudflare R2) | DONE (code ready; connect keys) | backend/*, supabase/schema.sql, src/config/services.ts, lib/cloud.ts, CloudTab.tsx |
+| Headless Blender cleanup Docker Space (merge, normals, decimate, ground) | DONE (code ready; deploy Space) | blender-space/*, lib/cloud.ts, CloudTab.tsx |
+| PWA install (Android/Desktop native prompt + iOS Safari guide + offline banner) | DONE | vite.config.ts, public/pwa-*.png, usePWAInstall.ts, PWAInstallButton.tsx, OfflineBanner.tsx |
+| Code-splitting (lazy tabs + manual vendor chunks) | DONE | Panel.tsx, vite.config.ts |
+| Accessibility pass (skip link, keyboard tablist, ARIA wiring, aria-live) | DONE | App.tsx, Panel.tsx, styles.css |
+| i18n English (LTR) & Urdu (RTL) toggle | DONE | lib/i18n.ts, store.ts, App.tsx, Panel.tsx |
 | FBX / OBJ import | TODO (idea) | |
-| Accounts / storage | TODO (Phase 6) | |

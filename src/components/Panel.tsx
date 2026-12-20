@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import {
-  Camera, Download, Eye, EyeOff, Film, FolderPlus, Info, Palette, Pause, Play,
+  Camera, Cloud, Download, Eye, EyeOff, Film, FolderPlus, Info, Palette, Pause, Play,
   RotateCcw, Shirt, SlidersHorizontal, Sparkles, Trash2, Wand2,
 } from 'lucide-react'
 import { BACKGROUNDS, ENV_PRESETS, useStore, type EnvPreset, type ParticlePreset, type QualityMode } from '../store'
@@ -10,10 +10,13 @@ import { buildLook, parseLook, serializeLook } from '../lib/look'
 import { downloadBlob } from '../lib/download'
 import { BundleError, prepareModel } from '../lib/bundle'
 import { HEAVY_MODEL_BYTES, HEAVY_TRIANGLES } from '../lib/perf'
-import ExportTab from './ExportTab'
-import GenerateTab from './GenerateTab'
+import { getDirection, t } from '../lib/i18n'
 
-type Tab = 'animation' | 'scene' | 'effects' | 'materials' | 'outfits' | 'export' | 'generate' | 'info'
+const ExportTab = lazy(() => import('./ExportTab'))
+const GenerateTab = lazy(() => import('./GenerateTab'))
+const CloudTab = lazy(() => import('./CloudTab'))
+
+type Tab = 'animation' | 'scene' | 'effects' | 'materials' | 'outfits' | 'export' | 'generate' | 'cloud' | 'info'
 const OUTFIT_ACCEPT = '.glb,.gltf,.bin,.zip,.png,.jpg,.jpeg,.webp,model/gltf-binary,model/gltf+json,application/zip'
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -45,59 +48,59 @@ function Range({ label, value, min, max, step, onChange, digits = 2 }: {
 }
 
 function AnimationTab() {
-  const { clipNames, activeClip, playing, speed, source } = useStore()
+  const { clipNames, activeClip, playing, speed, source, lang } = useStore()
   const { setActiveClip, setPlaying, set } = useStore()
-  if (!source) return <p className="hint">Load a model to see its animations.</p>
-  if (clipNames.length === 0) return <p className="hint">This model has no animations. You can still rotate and light it.</p>
+  if (!source) return <p className="hint">{t(lang, 'animNeedModel')}</p>
+  if (clipNames.length === 0) return <p className="hint">{t(lang, 'animNone')}</p>
   return (
     <>
-      <Row label="Clip">
-        <select value={activeClip ?? ''} onChange={(e) => setActiveClip(e.target.value)} aria-label="Animation clip">
+      <Row label={t(lang, 'animClip')}>
+        <select value={activeClip ?? ''} onChange={(e) => setActiveClip(e.target.value)} aria-label={t(lang, 'animClip')}>
           {clipNames.map((n, i) => <option key={`${n}-${i}`} value={n}>{n || `Clip ${i + 1}`}</option>)}
         </select>
-        <button type="button" className="icon-btn" onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pause' : 'Play'}>
+        <button type="button" className="icon-btn" onClick={() => setPlaying(!playing)} aria-label={playing ? t(lang, 'pause') : t(lang, 'play')}>
           {playing ? <Pause size={18} /> : <Play size={18} />}
         </button>
       </Row>
-      <Row label={`Speed ${speed.toFixed(2)}×`}>
+      <Row label={`${t(lang, 'animSpeed')} ${speed.toFixed(2)}×`}>
         <input type="range" min="0.1" max="2" step="0.05" value={speed}
-          onChange={(e) => set({ speed: Number(e.target.value) })} aria-label="Animation speed" />
+          onChange={(e) => set({ speed: Number(e.target.value) })} aria-label={t(lang, 'animSpeed')} />
       </Row>
     </>
   )
 }
 
 function SceneTab() {
-  const { env, exposure, shadows, grid, autoRotate, background, qualityMode, source, stats } = useStore()
+  const { env, exposure, shadows, grid, autoRotate, background, qualityMode, source, stats, lang } = useStore()
   const { set, setQualityMode } = useStore()
   const autoSmooth = qualityMode === 'auto' && ((source?.bytes ?? 0) >= HEAVY_MODEL_BYTES || (stats?.triangles ?? 0) >= HEAVY_TRIANGLES)
   return (
     <>
-      <Row label="Lighting">
-        <select value={env} onChange={(e) => set({ env: e.target.value as EnvPreset })} aria-label="Lighting preset">
+      <Row label={t(lang, 'lighting')}>
+        <select value={env} onChange={(e) => set({ env: e.target.value as EnvPreset })} aria-label={t(lang, 'lighting')}>
           {ENV_PRESETS.map((p) => <option key={p} value={p}>{p[0].toUpperCase() + p.slice(1)}</option>)}
         </select>
       </Row>
-      <Row label={`Exposure ${exposure.toFixed(2)}`}>
+      <Row label={`${t(lang, 'exposure')} ${exposure.toFixed(2)}`}>
         <input type="range" min="0.2" max="2.5" step="0.05" value={exposure}
-          onChange={(e) => set({ exposure: Number(e.target.value) })} aria-label="Exposure" />
+          onChange={(e) => set({ exposure: Number(e.target.value) })} aria-label={t(lang, 'exposure')} />
       </Row>
-      <Row label="Quality">
-        <select value={qualityMode} onChange={(e) => setQualityMode(e.target.value as QualityMode)} aria-label="Render quality">
-          <option value="auto">Auto (recommended)</option>
-          <option value="smooth">Smooth (best FPS)</option>
-          <option value="high">High quality</option>
+      <Row label={t(lang, 'quality')}>
+        <select value={qualityMode} onChange={(e) => setQualityMode(e.target.value as QualityMode)} aria-label={t(lang, 'quality')}>
+          <option value="auto">{t(lang, 'qualityAuto')}</option>
+          <option value="smooth">{t(lang, 'qualitySmooth')}</option>
+          <option value="high">{t(lang, 'qualityHigh')}</option>
         </select>
       </Row>
       {autoSmooth && (
-        <p className="perf-note">Large model detected — Smooth mode active automatically to reduce lag.</p>
+        <p className="perf-note">{t(lang, 'autoSmoothNote')}</p>
       )}
-      <Row label="Display">
-        <Toggle on={shadows} onClick={() => set({ shadows: !shadows })}>Shadow</Toggle>
-        <Toggle on={grid} onClick={() => set({ grid: !grid })}>Grid</Toggle>
-        <Toggle on={autoRotate} onClick={() => set({ autoRotate: !autoRotate })}>Auto-rotate</Toggle>
+      <Row label={t(lang, 'display')}>
+        <Toggle on={shadows} onClick={() => set({ shadows: !shadows })}>{t(lang, 'shadow')}</Toggle>
+        <Toggle on={grid} onClick={() => set({ grid: !grid })}>{t(lang, 'grid')}</Toggle>
+        <Toggle on={autoRotate} onClick={() => set({ autoRotate: !autoRotate })}>{t(lang, 'autoRotate')}</Toggle>
       </Row>
-      <Row label="Backdrop">
+      <Row label={t(lang, 'backdrop')}>
         {BACKGROUNDS.map((b) => (
           <button key={b.id} type="button" className={`swatch${background === b.value ? ' on' : ''}`}
             style={{ background: b.value }} aria-label={b.label} aria-pressed={background === b.value}
@@ -109,7 +112,7 @@ function SceneTab() {
 }
 
 function EffectsTab() {
-  const { bloom, bloomStrength, bloomRadius, bloomThreshold, wireframe, particles } = useStore()
+  const { bloom, bloomStrength, bloomRadius, bloomThreshold, wireframe, particles, lang } = useStore()
   const { set, setError, setNotice, applyLook } = useStore()
   const lookInput = useRef<HTMLInputElement>(null)
 
@@ -118,11 +121,11 @@ function EffectsTab() {
     downloadBlob(new Blob([serializeLook(look)], { type: 'application/json' }), 'model-studio-look.json')
   }
   const loadLook = async (file: File) => {
-    if (file.size > 1024 * 1024) { setError('This look file is too large.'); return }
+    if (file.size > 1024 * 1024) { setError(t(lang, 'lookTooLarge')); return }
     const res = parseLook(await file.text())
     if (!res.ok) { setError(res.reason); return }
     applyLook(res.look)
-    setNotice('Look loaded. Material edits apply to materials with the same names.')
+    setNotice(t(lang, 'lookLoaded'))
   }
   const choosePreset = (id: ParticlePreset) => {
     const color = PARTICLE_PRESETS.find((p) => p.id === id)?.color ?? particles.color
@@ -132,23 +135,23 @@ function EffectsTab() {
 
   return (
     <>
-      <Row label="Glow">
-        <Toggle on={bloom} onClick={() => set({ bloom: !bloom })}>Bloom</Toggle>
-        <Toggle on={wireframe} onClick={() => set({ wireframe: !wireframe })}>Wireframe</Toggle>
+      <Row label={t(lang, 'glow')}>
+        <Toggle on={bloom} onClick={() => set({ bloom: !bloom })}>{t(lang, 'bloom')}</Toggle>
+        <Toggle on={wireframe} onClick={() => set({ wireframe: !wireframe })}>{t(lang, 'wireframe')}</Toggle>
       </Row>
       {bloom && (
         <>
-          <Range label="Strength" value={bloomStrength} min={RANGES.bloomStrength[0]} max={RANGES.bloomStrength[1]} step={0.05}
+          <Range label={t(lang, 'strength')} value={bloomStrength} min={RANGES.bloomStrength[0]} max={RANGES.bloomStrength[1]} step={0.05}
             onChange={(v) => set({ bloomStrength: v })} />
-          <Range label="Radius" value={bloomRadius} min={RANGES.bloomRadius[0]} max={RANGES.bloomRadius[1]} step={0.05}
+          <Range label={t(lang, 'radius')} value={bloomRadius} min={RANGES.bloomRadius[0]} max={RANGES.bloomRadius[1]} step={0.05}
             onChange={(v) => set({ bloomRadius: v })} />
-          <Range label="Threshold" value={bloomThreshold} min={RANGES.bloomThreshold[0]} max={RANGES.bloomThreshold[1]} step={0.05}
+          <Range label={t(lang, 'threshold')} value={bloomThreshold} min={RANGES.bloomThreshold[0]} max={RANGES.bloomThreshold[1]} step={0.05}
             onChange={(v) => set({ bloomThreshold: v })} />
-          <p className="hint">Only bright areas glow. Raise a material's emissive intensity in Materials to make parts shine.</p>
+          <p className="hint">{t(lang, 'bloomHint')}</p>
         </>
       )}
-      <Row label="Particles">
-        <select value={particles.preset} onChange={(e) => choosePreset(e.target.value as ParticlePreset)} aria-label="Particle effect">
+      <Row label={t(lang, 'particles')}>
+        <select value={particles.preset} onChange={(e) => choosePreset(e.target.value as ParticlePreset)} aria-label={t(lang, 'particles')}>
           {PARTICLE_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
         </select>
         {particles.preset !== 'off' && (
@@ -158,77 +161,77 @@ function EffectsTab() {
       </Row>
       {particles.preset !== 'off' && (
         <>
-          <Range label="Amount" value={particles.count} min={RANGES.particleCount[0]} max={RANGES.particleCount[1]} step={50} digits={0}
+          <Range label={t(lang, 'amount')} value={particles.count} min={RANGES.particleCount[0]} max={RANGES.particleCount[1]} step={50} digits={0}
             onChange={(v) => setP({ count: v })} />
-          <Range label="Size" value={particles.size} min={RANGES.particleSize[0]} max={RANGES.particleSize[1]} step={0.01}
+          <Range label={t(lang, 'size')} value={particles.size} min={RANGES.particleSize[0]} max={RANGES.particleSize[1]} step={0.01}
             onChange={(v) => setP({ size: v })} />
-          <Range label="Speed" value={particles.speed} min={RANGES.particleSpeed[0]} max={RANGES.particleSpeed[1]} step={0.1}
+          <Range label={t(lang, 'animSpeed')} value={particles.speed} min={RANGES.particleSpeed[0]} max={RANGES.particleSpeed[1]} step={0.1}
             onChange={(v) => setP({ speed: v })} />
         </>
       )}
-      <Row label="Look">
-        <button type="button" className="chip" onClick={saveLook}>Save look</button>
-        <button type="button" className="chip" onClick={() => lookInput.current?.click()}>Load look</button>
+      <Row label={t(lang, 'look')}>
+        <button type="button" className="chip" onClick={saveLook}>{t(lang, 'saveLook')}</button>
+        <button type="button" className="chip" onClick={() => lookInput.current?.click()}>{t(lang, 'loadLook')}</button>
         <input ref={lookInput} type="file" accept=".json,application/json" hidden
           onChange={(e) => { const f = e.target.files?.[0]; if (f) void loadLook(f); e.target.value = '' }} />
       </Row>
-      <p className="hint">A look stores lighting, glow, particles and colour edits. Images are not saved.</p>
+      <p className="hint">{t(lang, 'lookHint')}</p>
     </>
   )
 }
 
 function MaterialsTab() {
-  const { source, materials, materialEdits, textureAssign, assets } = useStore()
+  const { source, materials, materialEdits, textureAssign, assets, lang } = useStore()
   const { editMaterial, resetMaterial, assignTexture, addAsset } = useStore()
   const [sel, setSel] = useState(0)
   const imageInput = useRef<HTMLInputElement>(null)
 
-  if (!source) return <p className="hint">Load a model to edit its materials.</p>
-  if (materials.length === 0) return <p className="hint">Reading materials…</p>
+  if (!source) return <p className="hint">{t(lang, 'matNeedModel')}</p>
+  if (materials.length === 0) return <p className="hint">{t(lang, 'matReading')}</p>
   const m = materials[Math.min(sel, materials.length - 1)]
   const e = materialEdits[m.key] ?? {}
   const assign = textureAssign[m.key] ?? {}
 
   return (
     <>
-      <Row label="Material">
-        <select value={m.key} onChange={(ev) => setSel(materials.findIndex((x) => x.key === ev.target.value))} aria-label="Material">
+      <Row label={t(lang, 'material')}>
+        <select value={m.key} onChange={(ev) => setSel(materials.findIndex((x) => x.key === ev.target.value))} aria-label={t(lang, 'material')}>
           {materials.map((x) => <option key={x.key} value={x.key}>{x.name}</option>)}
         </select>
       </Row>
-      <Row label="Colour">
-        <input type="color" className="color-input" value={e.color ?? m.color} aria-label="Base colour"
+      <Row label={t(lang, 'colour')}>
+        <input type="color" className="color-input" value={e.color ?? m.color} aria-label={t(lang, 'colour')}
           onChange={(ev) => editMaterial(m.key, { color: ev.target.value })} />
       </Row>
-      <Row label="Emissive">
-        <input type="color" className="color-input" value={e.emissive ?? m.emissive} aria-label="Emissive colour"
+      <Row label={t(lang, 'emissive')}>
+        <input type="color" className="color-input" value={e.emissive ?? m.emissive} aria-label={t(lang, 'emissive')}
           onChange={(ev) => editMaterial(m.key, { emissive: ev.target.value })} />
       </Row>
-      <Range label="Glow power" value={e.emissiveIntensity ?? m.emissiveIntensity} min={RANGES.emissiveIntensity[0]}
+      <Range label={t(lang, 'glowPower')} value={e.emissiveIntensity ?? m.emissiveIntensity} min={RANGES.emissiveIntensity[0]}
         max={RANGES.emissiveIntensity[1]} step={0.1} onChange={(v) => editMaterial(m.key, { emissiveIntensity: v })} />
       {m.roughness !== null && (
-        <Range label="Roughness" value={e.roughness ?? m.roughness} min={0} max={1} step={0.01}
+        <Range label={t(lang, 'roughness')} value={e.roughness ?? m.roughness} min={0} max={1} step={0.01}
           onChange={(v) => editMaterial(m.key, { roughness: v })} />
       )}
       {m.metalness !== null && (
-        <Range label="Metalness" value={e.metalness ?? m.metalness} min={0} max={1} step={0.01}
+        <Range label={t(lang, 'metalness')} value={e.metalness ?? m.metalness} min={0} max={1} step={0.01}
           onChange={(v) => editMaterial(m.key, { metalness: v })} />
       )}
-      <Range label="Opacity" value={e.opacity ?? m.opacity} min={RANGES.opacity[0]} max={RANGES.opacity[1]} step={0.01}
+      <Range label={t(lang, 'opacity')} value={e.opacity ?? m.opacity} min={RANGES.opacity[0]} max={RANGES.opacity[1]} step={0.01}
         onChange={(v) => editMaterial(m.key, { opacity: v })} />
-      <p className="hint tight">Images</p>
+      <p className="hint tight">{t(lang, 'images')}</p>
       {TEXTURE_SLOTS.map((slot) => (
         <Row key={slot} label={SLOT_LABELS[slot]}>
           <select value={assign[slot] ?? ''} aria-label={`${SLOT_LABELS[slot]} image`}
             onChange={(ev) => assignTexture(m.key, slot, ev.target.value || null)}>
-            <option value="">{m.slots.includes(slot) ? 'Model’s own' : 'None'}</option>
+            <option value="">{m.slots.includes(slot) ? t(lang, 'modelOwn') : t(lang, 'none')}</option>
             {assets.map((a) => <option key={a.name} value={a.name}>{a.name}</option>)}
           </select>
         </Row>
       ))}
       <Row label="">
-        <button type="button" className="chip" onClick={() => imageInput.current?.click()}>Add image</button>
-        <button type="button" className="chip" onClick={() => resetMaterial(m.key)}>Reset material</button>
+        <button type="button" className="chip" onClick={() => imageInput.current?.click()}>{t(lang, 'addImage')}</button>
+        <button type="button" className="chip" onClick={() => resetMaterial(m.key)}>{t(lang, 'resetMaterial')}</button>
         <input ref={imageInput} type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" multiple hidden
           onChange={(ev) => {
             for (const f of Array.from(ev.target.files ?? [])) addAsset(f.name, URL.createObjectURL(f))
@@ -246,6 +249,7 @@ function OutfitsTab() {
   const bodyParts = useStore((s) => s.bodyParts)
   const hiddenBodyParts = useStore((s) => s.hiddenBodyParts)
   const hiddenMeshes = useStore((s) => s.hiddenMeshes)
+  const lang = useStore((s) => s.lang)
   const { addOutfit, toggleOutfit, removeOutfit, clearOutfits, toggleBodyPart, toggleMeshVisibility, resetBodyVisibility, setError, setNotice } = useStore()
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
@@ -271,20 +275,20 @@ function OutfitsTab() {
     }
   }
 
-  if (!source) return <p className="hint">Load a base character model first to add outfits or hide body parts.</p>
+  if (!source) return <p className="hint">{t(lang, 'outfitsNeedModel')}</p>
 
   const hiddenCount = hiddenBodyParts.length + hiddenMeshes.length
   const allMeshes = bodyParts.flatMap((g) => g.meshNames)
 
   return (
     <>
-      <Row label="Outfits">
+      <Row label={t(lang, 'outfits')}>
         <button type="button" className="chip on" disabled={busy} onClick={() => input.current?.click()}>
-          <FolderPlus size={14} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-          {busy ? 'Opening…' : 'Add outfit'}
+          <FolderPlus size={14} className="inline-ico" />
+          {busy ? t(lang, 'opening') : t(lang, 'addOutfit')}
         </button>
         {outfits.length > 1 && (
-          <button type="button" className="chip" onClick={clearOutfits}>Clear all</button>
+          <button type="button" className="chip" onClick={clearOutfits}>{t(lang, 'clearAll')}</button>
         )}
         <input
           ref={input}
@@ -302,9 +306,9 @@ function OutfitsTab() {
       </p>
 
       {outfits.length === 0 ? (
-        <p className="hint">Add a .glb, .gltf or .zip outfit exported with matching bone names. Outfit animations retarget automatically.</p>
+        <p className="hint">{t(lang, 'outfitsHint')}</p>
       ) : (
-        <div className="outfit-list" aria-label="Loaded outfits">
+        <div className="outfit-list" aria-label={t(lang, 'outfits')}>
           {outfits.map((o) => {
             const m = o.boneMatch
             let meta = 'Binding…'
@@ -356,9 +360,9 @@ function OutfitsTab() {
         </div>
       )}
 
-      <p className="hint tight">Body parts (hide to stop clipping)</p>
+      <p className="hint tight">{t(lang, 'bodyPartsTitle')}</p>
       {bodyParts.length === 0 ? (
-        <p className="hint">Reading character parts…</p>
+        <p className="hint">{t(lang, 'readingParts')}</p>
       ) : (
         <>
           <div className="part-chips">
@@ -377,12 +381,12 @@ function OutfitsTab() {
               )
             })}
             {hiddenCount > 0 && (
-              <button type="button" className="chip" onClick={resetBodyVisibility}>Show all</button>
+              <button type="button" className="chip" onClick={resetBodyVisibility}>{t(lang, 'showAll')}</button>
             )}
           </div>
           {allMeshes.length > 1 && (
             <details className="mesh-details">
-              <summary>Individual meshes ({allMeshes.length})</summary>
+              <summary>{t(lang, 'individualMeshes')} ({allMeshes.length})</summary>
               <div className="mesh-grid">
                 {allMeshes.map((name) => {
                   const hidden = hiddenMeshes.includes(name)
@@ -408,18 +412,18 @@ function OutfitsTab() {
 }
 
 function InfoTab() {
-  const { stats, source } = useStore()
-  if (!source) return <p className="hint">Load a model to see its details.</p>
-  if (!stats) return <p className="hint">Reading model…</p>
+  const { stats, source, lang } = useStore()
+  if (!source) return <p className="hint">{t(lang, 'infoNeedModel')}</p>
+  if (!stats) return <p className="hint">{t(lang, 'infoReading')}</p>
   const items: [string, string][] = [
-    ['File size', formatBytes(source.bytes)],
-    ['Triangles', formatNumber(stats.triangles)],
-    ['Vertices', formatNumber(stats.vertices)],
-    ['Meshes', formatNumber(stats.meshes)],
-    ['Materials', formatNumber(stats.materials)],
-    ['Textures', formatNumber(stats.textures)],
-    ['Bones', formatNumber(stats.bones)],
-    ['Size (m)', `${stats.size.x.toFixed(2)} × ${stats.size.y.toFixed(2)} × ${stats.size.z.toFixed(2)}`],
+    [t(lang, 'statFileSize'), formatBytes(source.bytes)],
+    [t(lang, 'statTriangles'), formatNumber(stats.triangles)],
+    [t(lang, 'statVertices'), formatNumber(stats.vertices)],
+    [t(lang, 'statMeshes'), formatNumber(stats.meshes)],
+    [t(lang, 'statMaterials'), formatNumber(stats.materials)],
+    [t(lang, 'statTextures'), formatNumber(stats.textures)],
+    [t(lang, 'statBones'), formatNumber(stats.bones)],
+    [t(lang, 'statSize'), `${stats.size.x.toFixed(2)} × ${stats.size.y.toFixed(2)} × ${stats.size.z.toFixed(2)}`],
   ]
   return (
     <dl className="stats">
@@ -432,36 +436,85 @@ export default function Panel() {
   const [tab, setTab] = useState<Tab>('animation')
   const { resetView, requestCapture } = useStore()
   const hasModel = useStore((s) => !!s.source)
+  const lang = useStore((s) => s.lang)
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({})
+
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
-    { id: 'animation', label: 'Animation', icon: <Film size={16} /> },
-    { id: 'scene', label: 'Scene', icon: <SlidersHorizontal size={16} /> },
-    { id: 'effects', label: 'Effects', icon: <Sparkles size={16} /> },
-    { id: 'materials', label: 'Materials', icon: <Palette size={16} /> },
-    { id: 'outfits', label: 'Outfits', icon: <Shirt size={16} /> },
-    { id: 'export', label: 'Export', icon: <Download size={16} /> },
-    { id: 'generate', label: '3D Gen', icon: <Wand2 size={16} /> },
-    { id: 'info', label: 'Details', icon: <Info size={16} /> },
+    { id: 'animation', label: t(lang, 'tabAnimation'), icon: <Film size={16} aria-hidden="true" /> },
+    { id: 'scene', label: t(lang, 'tabScene'), icon: <SlidersHorizontal size={16} aria-hidden="true" /> },
+    { id: 'effects', label: t(lang, 'tabEffects'), icon: <Sparkles size={16} aria-hidden="true" /> },
+    { id: 'materials', label: t(lang, 'tabMaterials'), icon: <Palette size={16} aria-hidden="true" /> },
+    { id: 'outfits', label: t(lang, 'tabOutfits'), icon: <Shirt size={16} aria-hidden="true" /> },
+    { id: 'export', label: t(lang, 'tabExport'), icon: <Download size={16} aria-hidden="true" /> },
+    { id: 'generate', label: t(lang, 'tabGenerate'), icon: <Wand2 size={16} aria-hidden="true" /> },
+    { id: 'cloud', label: t(lang, 'tabCloud'), icon: <Cloud size={16} aria-hidden="true" /> },
+    { id: 'info', label: t(lang, 'tabInfo'), icon: <Info size={16} aria-hidden="true" /> },
   ]
+
+  const onTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const idx = tabs.findIndex((item) => item.id === tab)
+    if (idx < 0) return
+    const rtl = getDirection(lang) === 'rtl'
+    let nextIdx = -1
+    if (e.key === 'ArrowRight') nextIdx = (idx + (rtl ? -1 : 1) + tabs.length) % tabs.length
+    else if (e.key === 'ArrowLeft') nextIdx = (idx + (rtl ? 1 : -1) + tabs.length) % tabs.length
+    else if (e.key === 'Home') nextIdx = 0
+    else if (e.key === 'End') nextIdx = tabs.length - 1
+    if (nextIdx >= 0) {
+      e.preventDefault()
+      const next = tabs[nextIdx].id
+      setTab(next)
+      tabRefs.current[next]?.focus()
+    }
+  }
+
   return (
-    <section className="panel" aria-label="Controls">
-      <div className="tabs" role="tablist">
-        {tabs.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} className={`tab${tab === t.id ? ' on' : ''}`}
-            onClick={() => setTab(t.id)} type="button">{t.icon}{t.label}</button>
-        ))}
+    <section id="controls-panel" className="panel" aria-label={t(lang, 'controlsAria')}>
+      <div className="tabs" role="tablist" aria-label={t(lang, 'controlsAria')} onKeyDown={onTabKeyDown}>
+        {tabs.map((item) => {
+          const active = tab === item.id
+          return (
+            <button
+              key={item.id}
+              ref={(el) => { tabRefs.current[item.id] = el }}
+              id={`tab-${item.id}`}
+              role="tab"
+              aria-selected={active}
+              aria-controls={`tabpanel-${item.id}`}
+              tabIndex={active ? 0 : -1}
+              className={`tab${active ? ' on' : ''}`}
+              onClick={() => setTab(item.id)}
+              type="button"
+            >
+              {item.icon}{item.label}
+            </button>
+          )
+        })}
         <span className="spacer" />
-        <button type="button" className="icon-btn" onClick={resetView} aria-label="Reset camera"><RotateCcw size={18} /></button>
-        <button type="button" className="icon-btn" onClick={requestCapture} disabled={!hasModel} aria-label="Save screenshot"><Camera size={18} /></button>
+        <button type="button" className="icon-btn" onClick={resetView} aria-label={t(lang, 'resetCamera')}>
+          <RotateCcw size={18} aria-hidden="true" />
+        </button>
+        <button type="button" className="icon-btn" onClick={requestCapture} disabled={!hasModel} aria-label={t(lang, 'saveScreenshot')}>
+          <Camera size={18} aria-hidden="true" />
+        </button>
       </div>
-      <div className="tab-body">
-        {tab === 'animation' && <AnimationTab />}
-        {tab === 'scene' && <SceneTab />}
-        {tab === 'effects' && <EffectsTab />}
-        {tab === 'materials' && <MaterialsTab />}
-        {tab === 'outfits' && <OutfitsTab />}
-        {tab === 'export' && <ExportTab />}
-        {tab === 'generate' && <GenerateTab />}
-        {tab === 'info' && <InfoTab />}
+      <div
+        id={`tabpanel-${tab}`}
+        role="tabpanel"
+        aria-labelledby={`tab-${tab}`}
+        className="tab-body"
+      >
+        <Suspense fallback={<p className="hint">{t(lang, 'loadingTab')}</p>}>
+          {tab === 'animation' && <AnimationTab />}
+          {tab === 'scene' && <SceneTab />}
+          {tab === 'effects' && <EffectsTab />}
+          {tab === 'materials' && <MaterialsTab />}
+          {tab === 'outfits' && <OutfitsTab />}
+          {tab === 'export' && <ExportTab />}
+          {tab === 'generate' && <GenerateTab />}
+          {tab === 'cloud' && <CloudTab />}
+          {tab === 'info' && <InfoTab />}
+        </Suspense>
       </div>
     </section>
   )

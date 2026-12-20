@@ -16,6 +16,14 @@ async function mount() {
   return { el, root }
 }
 
+async function waitForContent(el: HTMLElement, text: string, timeoutMs = 2000) {
+  const start = Date.now()
+  while (!el.textContent?.includes(text)) {
+    if (Date.now() - start > timeoutMs) break
+    await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
+  }
+}
+
 describe('Panel (client render)', () => {
   it('shows the empty state', async () => {
     useStore.getState().setSource(null)
@@ -80,7 +88,7 @@ describe('Panel (client render)', () => {
     const { el, root } = await mount()
     const tab = [...el.querySelectorAll('button[role="tab"]')].find((b) => b.textContent === 'Scene') as HTMLButtonElement
     await act(async () => tab.click())
-    const select = el.querySelector('select[aria-label="Render quality"]') as HTMLSelectElement
+    const select = el.querySelector('select[aria-label="Quality"]') as HTMLSelectElement
     expect(select).toBeTruthy()
     await act(async () => {
       select.value = 'smooth'
@@ -135,7 +143,8 @@ describe('Panel (client render)', () => {
     })
     const { el, root } = await mount()
     const tab = [...el.querySelectorAll('button[role="tab"]')].find((b) => b.textContent === 'Export') as HTMLButtonElement
-    await act(async () => tab.click())
+    await act(async () => { tab.click() })
+    await waitForContent(el, 'Export GLB')
     expect(el.textContent).toContain('Export GLB')
     expect(el.textContent).toContain('Export OBJ (Mixamo)')
     expect(el.querySelector('select[aria-label="Turntable frames"]')).toBeTruthy()
@@ -149,7 +158,8 @@ describe('Panel (client render)', () => {
   it('3D Gen tab lists free Hugging Face Space providers and direct links', async () => {
     const { el, root } = await mount()
     const tab = [...el.querySelectorAll('button[role="tab"]')].find((b) => b.textContent === '3D Gen') as HTMLButtonElement
-    await act(async () => tab.click())
+    await act(async () => { tab.click() })
+    await waitForContent(el, 'Hunyuan3D-2')
     expect(el.textContent).toContain('Hunyuan3D-2')
     expect(el.textContent).toContain('TRELLIS')
     expect(el.textContent).toContain('TripoSR')
@@ -159,5 +169,38 @@ describe('Panel (client render)', () => {
     )
     expect(el.querySelector('input[aria-label="Hugging Face token"]')).toBeTruthy()
     await act(async () => root.unmount())
+  })
+
+  it('cloud tab renders connections, auth, and Blender cleanup controls', async () => {
+    const { el, root } = await mount()
+    const tab = [...el.querySelectorAll('button[role="tab"]')].find((b) => b.textContent === 'Cloud') as HTMLButtonElement
+    await act(async () => { tab.click() })
+    await waitForContent(el, 'Cloud & Accounts')
+    expect(el.textContent).toContain('Cloud & Accounts')
+    expect(el.querySelector('#cloud-backend')).toBeTruthy()
+    expect(el.querySelector('#cloud-sb-url')).toBeTruthy()
+    expect(el.querySelector('#cloud-blender')).toBeTruthy()
+    expect(el.textContent).toContain('Clean with Blender')
+    await act(async () => root.unmount())
+  })
+
+  it('supports keyboard arrow navigation and Urdu language switching', async () => {
+    const { el, root } = await mount()
+    const tablist = el.querySelector('[role="tablist"]') as HTMLElement
+    await act(async () => {
+      tablist.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    })
+    const sceneTab = el.querySelector('#tab-scene') as HTMLButtonElement
+    expect(sceneTab.getAttribute('aria-selected')).toBe('true')
+    expect(el.querySelector('[role="tabpanel"]')?.getAttribute('aria-labelledby')).toBe('tab-scene')
+
+    await act(async () => {
+      useStore.getState().setLang('ur')
+    })
+    expect(el.querySelector('#tab-cloud')?.textContent).toContain('کلاؤڈ')
+    await act(async () => {
+      useStore.getState().setLang('en')
+      root.unmount()
+    })
   })
 })

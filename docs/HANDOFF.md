@@ -1,7 +1,7 @@
 # HANDOFF — read this first (for any AI or developer continuing this project)
 
 Project: **Model Studio** — a browser-based 3D model studio. Owner works ONLY from a phone, with zero budget.
-Current phase: **Phase 5 complete** (Phases 1–5 complete: viewer, ZIP/glTF, full screen, effects/materials/particles, smooth 100MB+ mode, character outfits/retargeting, GLB/OBJ/turntable export, and free Image-to-3D HF Space providers). Next: Phase 6, see `ROADMAP.md`. Phase 4/5 guide: `PHASE4_5_GUIDE.md`. Feature status: `FEATURES.md`.
+Current phase: **Phase 7 complete** (all Phases 1–7 implemented: viewer, ZIP/glTF, full screen, effects/materials/particles, smooth 100MB+ mode, outfits/retargeting, GLB/OBJ/turntable export, free Image-to-3D, optional Railway/Supabase/R2/Blender cloud backend, PWA install, code-splitting, accessibility, and English/Urdu RTL i18n). Phase 6/7 setup guide: `PHASE6_7_GUIDE.md`. Feature status: `FEATURES.md`.
 
 ## Rules for the next AI (do not break these)
 1. **Do not rewrite or "clean up" working code.** Extend it. Change only the files your task needs.
@@ -44,12 +44,23 @@ src/
   lib/export.ts       GLB (GLTFExporter), Mixamo OBJ (OBJExporter), and turntable orbit math
   lib/exportBridge.ts connects ExportTab to live Scene export handlers
   lib/providers/      Phase 5 Image-to-3D adapter interface, HTTPS URL validator, Gradio 4/5 REST+SSE client, HF Space adapters, fallback orchestrator
+  config/services.ts  editable optional VITE_* defaults for Phase 6 services
+  lib/cloud.ts        zero-dependency Supabase Auth, Railway/R2 presign, and Blender cleanup client
+  lib/i18n.ts         lightweight English (LTR) & Urdu (RTL) dictionary + safe language persistence
+  hooks/usePWAInstall.ts  native beforeinstallprompt + standalone + iOS detection
+  hooks/useOnlineStatus.ts reactive navigator.onLine hook
   components/Scene.tsx   R3F Canvas: Model + OutfitModel, export bridge, Rig, Capture, baked shadows, Bloom
   components/ExportTab.tsx   Phase 4 Export UI (GLB, OBJ, turntable ZIP)
   components/GenerateTab.tsx Phase 5 Image-to-3D UI (free HF Spaces, fallback, memory-only token, optional proxy)
-  components/Panel.tsx   tabs: Animation / Scene / Effects / Materials / Outfits / Export / 3D Gen / Details
+  components/CloudTab.tsx    Phase 6 Cloud UI (Supabase auth, R2 projects, Blender cleanup)
+  components/PWAInstallButton.tsx Phase 7 install button + iOS Safari modal
+  components/OfflineBanner.tsx    Phase 7 static offline notice
+  components/Panel.tsx   lazy tabs: Animation / Scene / Effects / Materials / Outfits / Export / 3D Gen / Cloud / Details
   components/ViewerBar.tsx  floating viewer buttons; full screen mode and its tools
   components/ErrorBoundary.tsx  catches loader errors -> toast
+backend/              FastAPI backend for Railway (Supabase JWT, R2 presigned PUT/GET, Blender proxy)
+supabase/schema.sql   projects + looks tables with strict RLS policies
+blender-space/        Hugging Face Docker Space (FastAPI + headless Blender bpy cleanup script)
 public/demo.glb       generated test model (cube, animations "Spin" and "Bob")
 src/test/             vitest: lib tests use the real demo.glb; panel tests use jsdom
 ```
@@ -67,6 +78,7 @@ Edits are keyed by material name (`materialKeys`), so a saved look re-applies to
 - Main JS bundle is ~1.1 MB (three.js). Acceptable now; code-split later if needed.
 
 ## Changelog
+- 0.7.0 Phase 6 & 7: Added optional Phase 6 cloud stack (`backend/` FastAPI for Railway, `supabase/schema.sql` with RLS, `blender-space/` headless Blender Docker Space, `src/config/services.ts`, `src/lib/cloud.ts`, `src/components/CloudTab.tsx`). Added Phase 7 polish (`vite-plugin-pwa` with custom `any`/`maskable`/`apple-touch-icon` icons, `PWAInstallButton`, static `OfflineBanner`, `src/lib/i18n.ts` English/Urdu RTL toggle, `React.lazy` tabs + Rollup `manualChunks` code-splitting, skip link, keyboard RTL-aware tablist, ARIA wiring, `aria-live`). Added `docs/PHASE6_7_GUIDE.md`.
 - 0.5.0 Phase 4 & 5: Added Phase 4 exports (`src/lib/export.ts`, `src/lib/exportBridge.ts`, `src/lib/zipWrite.ts`, `ExportTab.tsx`): binary GLB export with live material edits/outfits/animations, Mixamo-ready OBJ export, and 360° PNG turntable ZIP capture. Added Phase 5 Image-to-3D (`src/lib/providers/*`, `GenerateTab.tsx`): zero-dependency Gradio 4/5 REST+SSE client with HTTPS URL safety, fallback chain across free Hugging Face Spaces (`Hunyuan3D-2`, `TRELLIS`, `TripoSR`, `InstantMesh`), optional custom Space URL, optional user-owned HTTPS CORS proxy, and memory-only HF token support (no multi-account rotation). Added `docs/PHASE4_5_GUIDE.md` with Cloudflare Worker CORS proxy template.
 - 0.3.0 Phase 3: Large-file (100 MB+) & full screen smoothness fixes (`src/lib/perf.ts`: baked `ContactShadows`, adaptive DPR & bloom resolution/MSAA, removed `backdrop-filter` readback over WebGL, proper GPU `disposeObject3D`, stable Canvas context, atomic zustand selectors, Quality selector in Scene tab). Character outfit system (`src/lib/outfits.ts`, Outfits tab): multi-outfit GLB/glTF/ZIP loading, shared skeleton rebinding with exact/normalized/Mixamo/Blender bone matching, body-part group + individual mesh hide/show toggles to avoid clipping, and shared animation retargeting across outfits.
 - 0.2.0 Phase 2: ZIP / .gltf opening with automatic texture matching, limits raised (600 MB / 1 GB), true full screen viewer, bloom, material editor, texture swap, particles, wireframe, look save/load, 42 + new tests. Built in an environment without npm access: pure-logic tests were run, but `npm test`, `typecheck` and `build` of the three.js/React parts were NOT run before hand-over. First thing to do: run all three and fix anything they report.

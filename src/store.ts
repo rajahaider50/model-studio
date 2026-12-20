@@ -9,9 +9,10 @@ import type { Bounds } from './lib/particles'
 import type { Look } from './lib/look'
 import type { QualityMode } from './lib/perf'
 import type { BodyPartGroup, BoneMatchSummary } from './lib/outfits'
+import { loadSavedLang, saveLang, type Lang } from './lib/i18n'
 
 export { BACKGROUNDS, ENV_PRESETS }
-export type { EnvPreset, ParticlePreset, MaterialInfo, ImageAsset, QualityMode, BodyPartGroup, BoneMatchSummary }
+export type { EnvPreset, ParticlePreset, MaterialInfo, ImageAsset, QualityMode, BodyPartGroup, BoneMatchSummary, Lang }
 
 export interface ModelSource {
   url: string
@@ -81,6 +82,7 @@ interface State {
   hiddenMeshes: string[]
   // viewer
   fullscreen: FullscreenMode
+  lang: Lang
   // signals
   resetNonce: number
   captureNonce: number
@@ -115,6 +117,7 @@ interface State {
   toggleMeshVisibility: (meshName: string) => void
   resetBodyVisibility: () => void
   applyLook: (look: Look) => void
+  setLang: (lang: Lang) => void
   set: (patch: Partial<State>) => void
   resetView: () => void
   requestCapture: () => void
@@ -149,6 +152,7 @@ export const useStore = create<State>((set, get) => ({
   materials: [], materialEdits: {}, textureAssign: {}, assets: [],
   outfits: [], baseBones: [], bodyParts: [], hiddenBodyParts: [], hiddenMeshes: [],
   fullscreen: 'off',
+  lang: loadSavedLang(),
   resetNonce: 0, captureNonce: 0, zoomNonce: 0, zoomDir: 'in',
 
   setSource: (s) => {
@@ -250,6 +254,10 @@ export const useStore = create<State>((set, get) => ({
     particles: { ...look.particles },
     materialEdits: { ...s.materialEdits, ...look.materials },
   })),
+  setLang: (lang) => {
+    saveLang(lang)
+    set({ lang })
+  },
   set: (patch) => set(patch),
   resetView: () => set((s) => ({ resetNonce: s.resetNonce + 1 })),
   requestCapture: () => set((s) => ({ captureNonce: s.captureNonce + 1 })),

@@ -121,4 +121,28 @@ git commit -m "Phase 4 & 5: export and free Image-to-3D"
 git push
 ```
 
+---
 
+# فیز 6 اور 7 اپڈیٹ: کلاؤڈ بیک اینڈ، Blender، PWA اور اردو/انگلش
+
+## فیز 6 — Cloud ٹیب (مکمل اختیاری، مفت ٹئیر)
+اگر تمام خانے خالی رہیں تو ایپ 100٪ لوکل چلتی ہے۔ کنیکٹ کرنے کے لیے ہر سروس کی تفصیل اور ایڈٹ کرنے والی فائلیں **`docs/PHASE6_7_GUIDE.md`** میں درج ہیں:
+- **ڈیفالٹ لنکس کی فائل:** `src/config/services.ts` اور `.env.example` (صرف `VITE_*` پبلک لنکس؛ کوئی پرائیویٹ کی نہیں)
+- **Supabase (اکاؤنٹ اور ڈیٹابیس):** `supabase/schema.sql` کو SQL Editor میں چلائیں
+- **Cloudflare R2 (فائل اسٹوریج):** پرائیویٹ کیز صرف Railway Variables (`backend/.env.example`) میں ڈالیں
+- **Railway FastAPI بیک اینڈ:** `backend/app.py`, `backend/config.py`, `backend/Dockerfile`, `backend/railway.json`
+- **Hugging Face Blender Docker Space:** `blender-space/process_model.py`, `blender-space/server.py`, `blender-space/Dockerfile` (ماڈل کلین اپ، ورٹیسز مرج، نارملز، ڈیسیمیٹ، گراؤنڈ)
+
+## فیز 7 — پالش اور انسٹال
+- **PWA انسٹال:** اوپر **Install** بٹن سے فون/ڈیسک ٹاپ پر ایپ کی طرح انسٹال کریں۔ iPhone پر گائیڈ کھلتا ہے (`Add to Home Screen`)۔
+- **آف لائن بینر:** انٹرنیٹ بند ہو تو اوپر بینر آتا ہے لیکن لوکل 3D ویور اور ایکسپورٹ چلتے رہتے ہیں۔
+- **اردو / انگلش:** اوپر **اردو / EN** بٹن سے پورا انٹرفیس RTL اردو یا LTR انگلش میں بدلیں۔ تراجم **`src/lib/i18n.ts`** میں ایڈٹ کریں۔
+- **تیز لوڈنگ اور ایکسیسبیلیٹی:** بھاری ٹیبز (`Export`, `3D Gen`, `Cloud`) الگ چنکس میں لوڈ ہوتے ہیں، کی بورڈ ایرو نیویگیشن اور اسکرین ریڈر لیبلز شامل ہیں۔
+
+## GitHub اپڈیٹ
+```
+cd ~/model-studio
+git add .
+git commit -m "Phase 6 & 7: cloud stack, Blender Space, PWA, i18n, a11y"
+git push
+```
