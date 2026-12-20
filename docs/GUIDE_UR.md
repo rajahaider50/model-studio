@@ -1,0 +1,47 @@
+# فیز 1 گائیڈ: موبائل سے GitHub پر ڈالنا اور ویب سائٹ لائیو کرنا
+
+## ضروری باتیں
+- زپ میں مکمل React پروجیکٹ ہے۔ کوڈ کی جانچ ہو چکی ہے: ٹائپ چیک، 9 ٹیسٹ اور production build پاس۔
+- لیکن اصلی فون پر WebGL میں چلا کر نہیں دیکھا۔ پہلی بار چلانے پر کوئی بصری مسئلہ آ سکتا ہے۔ ایسا ہو تو اسکرین شاٹ Meta AI یا مجھے دکھائیں۔
+- GitHub کے موبائل براؤزر میں فولڈر اپلوڈ نہیں ہوتے اور `.github` چھپا ہوا فولڈر ہے، اس لیے **Termux صرف git بھیجنے کے لیے** استعمال ہوگا (سرور کے لیے نہیں)۔
+
+## مرحلہ 1: GitHub اکاؤنٹ اور خالی repo
+1. github.com پر اکاؤنٹ بنائیں۔
+2. New repository دبائیں۔ نام `model-studio` رکھیں، **Public** چنیں، README/gitignore **نہ** بنائیں۔
+3. Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token۔ Scopes میں `repo` اور `workflow` ٹِک کریں۔ ٹوکن کاپی کر کے محفوظ رکھیں (یہ پاس ورڈ کی جگہ استعمال ہوگا)۔
+
+## مرحلہ 2: Termux میں کوڈ بھیجنا
+زپ فائل Downloads میں رکھیں۔ Termux میں ایک ایک کمانڈ چلائیں:
+```
+termux-setup-storage
+pkg update -y && pkg install -y git unzip
+cd ~
+unzip ~/storage/downloads/model-studio-phase1.zip
+cd model-studio
+git init -b main
+git config user.name "YOUR_NAME"
+git config user.email "YOUR_EMAIL"
+git add .
+git commit -m "Phase 1: GLB viewer"
+git remote add origin https://github.com/YOUR_USERNAME/model-studio.git
+git push -u origin main
+```
+Username مانگے تو GitHub یوزرنیم، Password کی جگہ **ٹوکن** ڈالیں۔
+
+## مرحلہ 3: ویب سائٹ لائیو کرنا
+1. repo میں Settings → Pages۔
+2. Source میں **GitHub Actions** چنیں۔
+3. repo کے Actions ٹیب میں "Deploy to GitHub Pages" کا سبز ہونا انتظار کریں (2 سے 4 منٹ)۔
+4. لنک ہوگا: `https://YOUR_USERNAME.github.io/model-studio/`
+5. لنک کھول کر **Try the demo** دبائیں۔ ایک گھومتا ہوا کیوب نظر آنا چاہیے اور Animation ٹیب میں Spin اور Bob ہونے چاہییں۔
+
+اگر Actions سرخ ہو جائے تو سرخ رن کھول کر ایرر کا اسکرین شاٹ لیں۔
+
+## مرحلہ 4: آگے کا کام
+- ہر تبدیلی کے بعد: `git add . && git commit -m "کیا بدلا" && git push`، سائٹ خودبخود اپڈیٹ ہوگی۔
+- کسی بھی AI کو نیا کام دینے سے پہلے اسے `docs/HANDOFF.md`، `docs/ROADMAP.md` اور `docs/FEATURES.md` پڑھوائیں۔
+
+## Meta AI کو یہ پرامپٹ دیں (تصویر بنانے کے لیے)
+> Full-body 3D game character reference, standing straight in an A-pose, facing the camera, arms slightly away from the body, plain white background, even soft lighting, no shadows, no props, clean sharp details, symmetrical.
+
+پھر وہی کریکٹر الگ زاویوں (پیچھے، سائیڈ) کے لیے دوبارہ مانگیں۔ GLB بنانے کے لیے Hugging Face Space (Hunyuan3D یا TRELLIS) میں تصویر ڈالیں اور نتیجہ اپنی سائٹ میں کھولیں۔
