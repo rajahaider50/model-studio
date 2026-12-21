@@ -211,7 +211,6 @@ fi
 nohup npm run dev -- --host 0.0.0.0 --port "$PORT" >"$LOG_FILE" 2>&1 &
 SERVER_PID=$!
 echo "$SERVER_PID" > "$PID_FILE"
-sleep 3
 if kill -0 "$SERVER_PID" 2>/dev/null; then
   pass "Vite process is running (PID $SERVER_PID)"
 else
@@ -219,11 +218,22 @@ else
   tail -60 "$LOG_FILE" || true
   exit 1
 fi
-if curl -fsS --max-time 10 "$LOCAL_URL/" >/dev/null; then
-  pass "HTTP health check passed: $LOCAL_URL"
+READY=0
+for attempt in $(seq 1 20); do
+  if curl -fsS --max-time 3 "$LOCAL_URL/" >/dev/null 2>&1; then
+    READY=1
+    break
+  fi
+  if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+    break
+  fi
+  sleep 1
+done
+if [[ "$READY" -eq 1 ]]; then
+  pass "HTTP health check passed after ${attempt}s: $LOCAL_URL"
 else
-  fail "HTTP health check failed; server log follows"
-  tail -60 "$LOG_FILE" || true
+  fail "Vite process did not become HTTP-ready within 20 seconds; server log follows"
+  tail -80 "$LOG_FILE" || true
   exit 1
 fi
 
