@@ -155,36 +155,25 @@ describe('Panel (client render)', () => {
     })
   })
 
-  it('3D Gen tab lists free Hugging Face Space providers and direct links', async () => {
+  it('3D Gen tab runs in-app image-to-3D without Hugging Face or Cloud clutter', async () => {
     const { el, root } = await mount()
     const tab = [...el.querySelectorAll('button[role="tab"]')].find((b) => b.textContent === '3D Gen') as HTMLButtonElement
     await act(async () => { tab.click() })
-    await waitForContent(el, 'Hunyuan3D-2')
-    expect(el.textContent).toContain('Kaggle Free GPU — Hunyuan3D 2.1 (T4 ×2)')
-    expect(el.querySelector('a[aria-label="Open in Kaggle"]')?.getAttribute('href')).toContain(
-      'https://kaggle.com/kernels/welcome?src=',
-    )
-    expect(el.textContent).toContain('Hunyuan3D-2')
-    expect(el.textContent).toContain('TRELLIS')
-    expect(el.textContent).toContain('TripoSR')
-    expect(el.textContent).toContain('InstantMesh')
-    expect(el.querySelector('a[aria-label="Open Hunyuan3D-2 Space"]')?.getAttribute('href')).toBe(
-      'https://huggingface.co/spaces/tencent/Hunyuan3D-2',
-    )
-    expect(el.querySelector('input[aria-label="Hugging Face token"]')).toBeTruthy()
-    await act(async () => root.unmount())
-  })
-
-  it('cloud tab renders connections, auth, and Blender cleanup controls', async () => {
-    const { el, root } = await mount()
-    const tab = [...el.querySelectorAll('button[role="tab"]')].find((b) => b.textContent === 'Cloud') as HTMLButtonElement
-    await act(async () => { tab.click() })
-    await waitForContent(el, 'Cloud & Accounts')
-    expect(el.textContent).toContain('Cloud & Accounts')
-    expect(el.querySelector('#cloud-backend')).toBeTruthy()
-    expect(el.querySelector('#cloud-sb-url')).toBeTruthy()
-    expect(el.querySelector('#cloud-blender')).toBeTruthy()
-    expect(el.textContent).toContain('Clean with Blender')
+    await waitForContent(el, 'Create 3D character')
+    const text = el.textContent ?? ''
+    expect(text).toContain('Pick image')
+    expect(text).toContain('Instant 3D (Browser)')
+    expect(text).toContain('Full AI 3D (Kaggle GPU)')
+    expect(text).toContain('Create 3D character')
+    expect(text).toContain('Open GLB / ZIP')
+    expect(text).not.toContain('Hunyuan3D-2')
+    expect(text).not.toContain('TRELLIS')
+    expect(text).not.toContain('TripoSR')
+    expect(text).not.toContain('InstantMesh')
+    expect(text).not.toContain('Hugging Face')
+    expect(text).not.toContain('Supabase')
+    expect(el.querySelector('#tab-cloud')).toBeNull()
+    expect(el.querySelector('input[aria-label="Hugging Face token"]')).toBeNull()
     await act(async () => root.unmount())
   })
 
@@ -218,7 +207,8 @@ describe('Panel (client render)', () => {
     await act(async () => {
       useStore.getState().setLang('ur')
     })
-    expect(el.querySelector('#tab-cloud')?.textContent).toContain('کلاؤڈ')
+    expect(el.querySelector('#tab-cloud')).toBeNull()
+    expect(el.querySelector('#tab-generate')?.textContent).toContain('3D جنریٹ')
     expect(el.querySelector('#tab-rig')?.textContent).toContain('ہڈیاں')
     await act(async () => {
       useStore.getState().setLang('en')

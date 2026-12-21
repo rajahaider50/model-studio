@@ -18,8 +18,10 @@ describe('i18n (English & Urdu)', () => {
   })
 
   it('translates labels for both languages', () => {
-    expect(t('en', 'tabCloud')).toBe('Cloud')
-    expect(t('ur', 'tabCloud')).toBe('کلاؤڈ')
+    expect(t('en', 'tabGenerate')).toBe('3D Gen')
+    expect(t('ur', 'tabGenerate')).toBe('3D جنریٹ')
+    expect(t('en', 'tabRig')).toBe('Rig')
+    expect(t('ur', 'tabRig')).toBe('ہڈیاں')
     expect(t('en', 'appName')).toBe('Model Studio')
     expect(t('ur', 'appName')).toBe('ماڈل اسٹوڈیو')
   })

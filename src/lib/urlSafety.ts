@@ -15,8 +15,8 @@ const PRIVATE_HOST_PATTERNS = [
 export type UrlValidation = { ok: true; url: string } | { ok: false; reason: string }
 
 /**
- * Validates external HTTPS endpoint URLs (custom Hugging Face Spaces or optional CORS proxy).
- * Rejects non-HTTPS schemes, credentials in URL, and loopback/private/metadata addresses.
+ * Validates external HTTPS endpoint URLs (e.g. a live Kaggle GPU API tunnel).
+ * Rejects non-HTTPS schemes, embedded credentials, and private/local addresses.
  */
 export function validateHttpsUrl(raw: string, label = 'URL'): UrlValidation {
   const trimmed = raw.trim()
@@ -39,7 +39,6 @@ export function validateHttpsUrl(raw: string, label = 'URL'): UrlValidation {
     return { ok: false, reason: `${label} cannot point to a private or local address.` }
   }
 
-  // Strip trailing slashes and query/hash for clean base URL joining.
   parsed.hash = ''
   parsed.search = ''
   const normalized = parsed.toString().replace(/\/+$/, '')
@@ -58,14 +57,4 @@ export function safeExternalHref(raw: string): string | null {
   if (!validateHttpsUrl(parsed.origin, 'Link').ok) return null
   parsed.hash = ''
   return parsed.search ? parsed.toString() : parsed.toString().replace(/\/+$/, '')
-}
-
-/** Builds the target URL, optionally routed through a user-configured HTTPS proxy. */
-export function applyProxyUrl(targetUrl: string, proxyUrl?: string): string {
-  if (!proxyUrl || !proxyUrl.trim()) return targetUrl
-  const check = validateHttpsUrl(proxyUrl, 'Proxy URL')
-  if (!check.ok) throw new Error(check.reason)
-  const targetCheck = validateHttpsUrl(targetUrl, 'Target URL')
-  if (!targetCheck.ok) throw new Error(targetCheck.reason)
-  return `${check.url}?url=${encodeURIComponent(targetCheck.url)}`
 }

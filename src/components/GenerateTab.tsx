@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, Download, ExternalLink, FolderOpen, ImagePlus, Square, Wand2 } from 'lucide-react'
+import { Copy, Download, ExternalLink, FolderOpen, ImagePlus, RefreshCw, Square, Wand2 } from 'lucide-react'
 import { useStore } from '../store'
-import { formatBytes } from '../lib/files'
+import { formatBytes, formatNumber } from '../lib/files'
 import { downloadBlob } from '../lib/download'
 import { BundleError, prepareModel } from '../lib/bundle'
+import { generateInBrowser3D } from '../lib/imageToMesh'
+import { checkKaggleServer, generateViaKaggleApi } from '../lib/kaggleClient'
+import { safeExternalHref } from '../lib/urlSafety'
 import { t } from '../lib/i18n'
 import {
   DEFAULT_KAGGLE_SETTINGS,
+  KAGGLE_API_SERVER_CELL,
   KAGGLE_FACE_OPTIONS,
   KAGGLE_HY3D_URLS,
   KAGGLE_OCTREE_OPTIONS,
@@ -17,20 +21,8 @@ import {
   type OctreeRes,
   type TextureRes,
 } from '../lib/kaggle'
-import {
-  DEFAULT_PROVIDER_ORDER,
-  HF_SPACE_PROVIDERS,
-  createCustomSpaceProvider,
-  generateWithFallback,
-  resolveProviders,
-  safeExternalHref,
-  validateHttpsUrl,
-  type GenerationProgress,
-  type ImageTo3DResult,
-  type ProviderAttemptError,
-  type ProviderId,
-} from '../lib/providers'
 
+type GenMode = 'browser' | 'kaggle'
 const MODEL_ACCEPT = '.glb,.gltf,.bin,.zip,.png,.jpg,.jpeg,.webp,model/gltf-binary,model/gltf+json,application/zip'
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -53,25 +45,26 @@ export default function GenerateTab() {
   const modelInput = useRef<HTMLInputElement>(null)
   const abortRef = useRef<AbortController | null>(null)
 
+  const [mode, setMode] = useState<GenMode>('browser')
+  const [imageFile, setImageFile] = useState<File | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+
+  // Instant in-browser 3D mesh options
+  const [resolution, setResolution] = useState(72)
+  const [depth, setDepth] = useState(0.14)
+  const [relief, setRelief] = useState(0.18)
+  const [removeBg, setRemoveBg] = useState(true)
+  const [bgTolerance, setBgTolerance] = useState(26)
+
+  // Kaggle Dual-T4 Hunyuan3D 2.1 live GPU API
+  const [kaggleUrl, setKaggleUrl] = useState('')
+  const [gpuInfo, setGpuInfo] = useState<string | null>(null)
+  const [checkingGpu, setCheckingGpu] = useState(false)
   const [kaggleSettings, setKaggleSettings] = useState<KaggleHunyuanSettings>(DEFAULT_KAGGLE_SETTINGS)
   const kaggleSnippet = useMemo(() => buildKaggleSettingsSnippet(kaggleSettings), [kaggleSettings])
 
-  const [imageFile, setImageFile] = useState<File | null>(null)
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-  const [enabled, setEnabled] = useState<ProviderId[]>(DEFAULT_PROVIDER_ORDER)
-  const [removeBg, setRemoveBg] = useState(true)
-  const [steps, setSteps] = useState(25)
-  const [seed, setSeed] = useState(0)
-
-  // Held strictly in memory — never written to localStorage/sessionStorage.
-  const [hfToken, setHfToken] = useState('')
-  const [proxyUrl, setProxyUrl] = useState('')
-  const [customSpaceUrl, setCustomSpaceUrl] = useState('')
-
   const [running, setRunning] = useState(false)
-  const [progress, setProgress] = useState<GenerationProgress | null>(null)
-  const [attempts, setAttempts] = useState<ProviderAttemptError[]>([])
-  const [lastResult, setLastResult] = useState<ImageTo3DResult | null>(null)
+  const [lastOutput, setLastOutput] = useState<{ blob: Blob; filename: string; summary: string } | null>(null)
 
   useEffect(() => () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl)
@@ -81,7 +74,19 @@ export default function GenerateTab() {
     abortRef.current?.abort()
   }, [])
 
-  const openKaggleResult = async (files: File[]) => {
+  const pickImage = (file: File | undefined) => {
+    if (!file) return
+    if (!/\.(png|jpe?g|webp)$/i.test(file.name) && !file.type.startsWith('image/')) {
+      setError(t(lang, 'genNeedImage'))
+      return
+    }
+    if (previewUrl) URL.revokeObjectURL(previewUrl)
+    setImageFile(file)
+    setPreviewUrl(URL.createObjectURL(file))
+    setLastOutput(null)
+  }
+
+  const openExistingResult = async (files: File[]) => {
     if (files.length === 0) return
     setLoading(true)
     try {
@@ -93,60 +98,73 @@ export default function GenerateTab() {
     }
   }
 
-  const copyKaggleSettings = async () => {
+  const copyText = async (text: string, okKey: 'genCopiedServer' | 'genCopiedSettings') => {
     try {
       if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(kaggleSnippet)
-        setNotice(t(lang, 'kaggleCopiedNotice'))
+        await navigator.clipboard.writeText(text)
+        setNotice(t(lang, okKey))
       } else {
-        setNotice(t(lang, 'kaggleCopyFailed'))
+        setNotice(t(lang, 'genCopyFailed'))
       }
     } catch {
-      setNotice(t(lang, 'kaggleCopyFailed'))
+      setNotice(t(lang, 'genCopyFailed'))
     }
   }
 
-  const pickImage = (file: File | undefined) => {
-    if (!file) return
-    if (!/\.(png|jpe?g|webp)$/i.test(file.name) && !file.type.startsWith('image/')) {
-      setError('Pick a PNG, JPG, or WebP reference image.')
+  const onCheckGpu = async () => {
+    if (!kaggleUrl.trim()) {
+      setError(t(lang, 'genNeedKaggleUrl'))
       return
     }
-    if (previewUrl) URL.revokeObjectURL(previewUrl)
-    setImageFile(file)
-    setPreviewUrl(URL.createObjectURL(file))
-    setAttempts([])
-    setLastResult(null)
+    setCheckingGpu(true)
+    setGpuInfo(null)
+    try {
+      const h = await checkKaggleServer(kaggleUrl)
+      const label = `${t(lang, 'genGpuOnline')}${h.gpus ? ` (${h.gpus} GPU)` : ''}`
+      setGpuInfo(label)
+      setNotice(label)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not reach Kaggle GPU server.')
+    } finally {
+      setCheckingGpu(false)
+    }
   }
 
-  const toggleProvider = (id: ProviderId) => {
-    setEnabled((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))
-  }
-
-  const startGenerate = async () => {
-    if (!imageFile) { setError('Pick a reference image first.'); return }
-
-    if (proxyUrl.trim()) {
-      const check = validateHttpsUrl(proxyUrl, 'Proxy URL')
-      if (!check.ok) { setError(check.reason); return }
+  const runGenerate = async () => {
+    if (!imageFile) {
+      setError(t(lang, 'genNeedImage'))
+      return
     }
 
-    const extra = []
-    let order = [...enabled]
-    if (customSpaceUrl.trim()) {
+    if (mode === 'browser') {
+      setRunning(true)
+      setLastOutput(null)
       try {
-        const custom = createCustomSpaceProvider(customSpaceUrl)
-        extra.push(custom)
-        order = ['custom', ...order.filter((x) => x !== 'custom')]
+        const res = await generateInBrowser3D(imageFile, {
+          resolution,
+          depth,
+          relief,
+          removeBackground: removeBg,
+          bgTolerance,
+        })
+        const url = URL.createObjectURL(res.blob)
+        setSource({ url, name: res.filename, bytes: res.blob.size, revoke: true })
+        setLastOutput({
+          blob: res.blob,
+          filename: res.filename,
+          summary: `${formatNumber(res.triangles)} tris · ${formatBytes(res.blob.size)}`,
+        })
+        setNotice(t(lang, 'genBrowserDone'))
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Custom Space URL is invalid.')
-        return
+        setError(e instanceof Error ? e.message : '3D generation failed.')
+      } finally {
+        setRunning(false)
       }
+      return
     }
 
-    const providers = resolveProviders(order, extra)
-    if (providers.length === 0) {
-      setError('Enable at least one free provider (or add a custom HTTPS Space URL).')
+    if (!kaggleUrl.trim()) {
+      setError(t(lang, 'genNeedKaggleUrl'))
       return
     }
 
@@ -155,181 +173,44 @@ export default function GenerateTab() {
     abortRef.current = controller
 
     setRunning(true)
-    setAttempts([])
-    setLastResult(null)
-    setProgress(null)
-
-    const outcome = await generateWithFallback(
-      {
-        image: imageFile,
-        filename: imageFile.name,
-        seed,
-        steps,
-        removeBackground: removeBg,
-        hfToken: hfToken.trim() || undefined,
-        proxyUrl: proxyUrl.trim() || undefined,
-        signal: controller.signal,
-        onProgress: setProgress,
-      },
-      providers,
-    )
-
-    setRunning(false)
-    abortRef.current = null
-    setAttempts(outcome.attempts)
-
-    if (!outcome.ok) {
-      if (!controller.signal.aborted) setError(outcome.error)
-      return
-    }
-
-    const res = outcome.result
-    setLastResult(res)
-    if (res.format === 'glb') {
+    setLastOutput(null)
+    try {
+      const res = await generateViaKaggleApi(
+        kaggleUrl,
+        imageFile,
+        imageFile.name,
+        kaggleSettings,
+        controller.signal,
+      )
       const url = URL.createObjectURL(res.blob)
       setSource({ url, name: res.filename, bytes: res.blob.size, revoke: true })
-      setNotice(`Generated ${res.filename} with ${res.providerName} (${(res.elapsedMs / 1000).toFixed(1)}s).`)
-    } else {
-      setNotice(`Generated ${res.filename} (${res.format.toUpperCase()}) with ${res.providerName}. Download it below.`)
+      setLastOutput({
+        blob: res.blob,
+        filename: res.filename,
+        summary: `${(res.elapsedMs / 1000).toFixed(1)}s · ${formatBytes(res.blob.size)}`,
+      })
+      setNotice(t(lang, 'genKaggleDone'))
+    } catch (e) {
+      if (!controller.signal.aborted) {
+        setError(e instanceof Error ? e.message : 'Kaggle 3D generation failed.')
+      }
+    } finally {
+      setRunning(false)
+      abortRef.current = null
     }
   }
 
   const kaggleMainHref = safeExternalHref(KAGGLE_HY3D_URLS.mainNotebook)
   const kaggleWeightsHref = safeExternalHref(KAGGLE_HY3D_URLS.weightsNotebook)
-  const kaggleRepoHref = safeExternalHref(KAGGLE_HY3D_URLS.repo)
 
   return (
     <>
-      <div className="kaggle-card" aria-label={t(lang, 'kaggleTitle')}>
-        <p className="hint tight">{t(lang, 'kaggleTitle')}</p>
-        <p className="hint cloud-note">{t(lang, 'kaggleHonestNote')}</p>
-        <ol className="kaggle-steps">
-          <li>{t(lang, 'kaggleStep1')}</li>
-          <li>{t(lang, 'kaggleStep2')}</li>
-          <li>{t(lang, 'kaggleStep3')}</li>
-          <li>{t(lang, 'kaggleStep4')}</li>
-        </ol>
-        <div className="kaggle-links">
-          {kaggleMainHref && (
-            <a
-              className="btn small-btn"
-              href={kaggleMainHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t(lang, 'kaggleOpenMain')}
-            >
-              <ExternalLink size={14} aria-hidden="true" />
-              {t(lang, 'kaggleOpenMain')}
-            </a>
-          )}
-          {kaggleWeightsHref && (
-            <a
-              className="chip small"
-              href={kaggleWeightsHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t(lang, 'kaggleOpenWeights')}
-            >
-              {t(lang, 'kaggleOpenWeights')}
-            </a>
-          )}
-          {kaggleRepoHref && (
-            <a
-              className="chip small"
-              href={kaggleRepoHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t(lang, 'kaggleOpenRepo')}
-            >
-              {t(lang, 'kaggleOpenRepo')}
-            </a>
-          )}
-          <button type="button" className="chip small on" onClick={() => modelInput.current?.click()}>
-            <FolderOpen size={13} className="inline-ico" aria-hidden="true" />
-            {t(lang, 'kaggleOpenResult')}
-          </button>
-          <input
-            ref={modelInput}
-            type="file"
-            accept={MODEL_ACCEPT}
-            multiple
-            hidden
-            onChange={(e) => { void openKaggleResult(Array.from(e.target.files ?? [])); e.target.value = '' }}
-          />
-        </div>
+      <p className="hint tight">{t(lang, 'genTitle')}</p>
 
-        <details className="mesh-details">
-          <summary>{t(lang, 'kaggleSettingsTitle')}</summary>
-          <div className="gen-adv">
-            <Row label={t(lang, 'kaggleOctree')}>
-              <select
-                value={kaggleSettings.octree_resolution}
-                aria-label={t(lang, 'kaggleOctree')}
-                onChange={(e) => setKaggleSettings((s) => ({ ...s, octree_resolution: Number(e.target.value) as OctreeRes }))}
-              >
-                {KAGGLE_OCTREE_OPTIONS.map((v) => <option key={v} value={v}>{v}</option>)}
-              </select>
-            </Row>
-            <Row label={t(lang, 'kaggleMaxFaces')}>
-              <select
-                value={kaggleSettings.max_faces}
-                aria-label={t(lang, 'kaggleMaxFaces')}
-                onChange={(e) => setKaggleSettings((s) => ({ ...s, max_faces: Number(e.target.value) }))}
-              >
-                {KAGGLE_FACE_OPTIONS.map((v) => <option key={v} value={v}>{v.toLocaleString()}</option>)}
-              </select>
-            </Row>
-            <Row label={t(lang, 'kaggleViews')}>
-              <select
-                value={kaggleSettings.texture_views}
-                aria-label={t(lang, 'kaggleViews')}
-                onChange={(e) => setKaggleSettings((s) => ({ ...s, texture_views: Number(e.target.value) }))}
-              >
-                {KAGGLE_VIEW_OPTIONS.map((v) => <option key={v} value={v}>{v}</option>)}
-              </select>
-            </Row>
-            <Row label={t(lang, 'kaggleTexRes')}>
-              <select
-                value={kaggleSettings.texture_resolution}
-                aria-label={t(lang, 'kaggleTexRes')}
-                onChange={(e) => setKaggleSettings((s) => ({ ...s, texture_resolution: Number(e.target.value) as TextureRes }))}
-              >
-                {KAGGLE_TEX_RES_OPTIONS.map((v) => <option key={v} value={v}>{v}px</option>)}
-              </select>
-            </Row>
-            <Row label={`${t(lang, 'kaggleSteps')} ${kaggleSettings.steps}`}>
-              <input
-                type="range"
-                min={10}
-                max={60}
-                step={5}
-                value={kaggleSettings.steps}
-                aria-label={t(lang, 'kaggleSteps')}
-                onChange={(e) => setKaggleSettings((s) => ({ ...s, steps: Number(e.target.value) }))}
-              />
-            </Row>
-            <Row label={t(lang, 'kaggleSeed')}>
-              <input
-                type="number"
-                className="text-input"
-                value={kaggleSettings.seed}
-                aria-label={t(lang, 'kaggleSeed')}
-                onChange={(e) => setKaggleSettings((s) => ({ ...s, seed: Number(e.target.value) || 0 }))}
-              />
-            </Row>
-            <pre className="kaggle-code" dir="ltr"><code>{kaggleSnippet}</code></pre>
-            <button type="button" className="chip small on" onClick={() => void copyKaggleSettings()}>
-              <Copy size={13} className="inline-ico" aria-hidden="true" />
-              {t(lang, 'kaggleCopySettings')}
-            </button>
-          </div>
-        </details>
-      </div>
-
-      <Row label="Reference">
+      <Row label={t(lang, 'genRefLabel')}>
         <button type="button" className="chip on" disabled={running} onClick={() => fileInput.current?.click()}>
           <ImagePlus size={14} className="inline-ico" aria-hidden="true" />
-          {imageFile ? 'Change image' : 'Pick image'}
+          {imageFile ? t(lang, 'genChangeImage') : t(lang, 'genPickImage')}
         </button>
         {imageFile && <span className="gen-file">{imageFile.name} ({formatBytes(imageFile.size)})</span>}
         <input
@@ -347,122 +228,228 @@ export default function GenerateTab() {
         </div>
       )}
 
-      <p className="hint tight">Free providers (fallback order)</p>
-      <div className="provider-list">
-        {HF_SPACE_PROVIDERS.map((p, idx) => {
-          const on = enabled.includes(p.id)
-          const href = safeExternalHref(p.spaceUrl)
-          return (
-            <div key={p.id} className="provider-item">
-              <button
-                type="button"
-                className={`chip small${on ? ' on' : ''}`}
-                aria-pressed={on}
-                onClick={() => toggleProvider(p.id)}
-              >
-                {idx + 1}. {p.name}
-              </button>
-              <span className="provider-desc">{p.description}</span>
-              {href && (
-                <a className="icon-btn" href={href} target="_blank" rel="noopener noreferrer" aria-label={`Open ${p.name} Space`}>
-                  <ExternalLink size={15} />
-                </a>
-              )}
-            </div>
-          )
-        })}
-      </div>
-
-      <Row label="Options">
+      <Row label={t(lang, 'genModeLabel')}>
         <button
           type="button"
-          className={`chip${removeBg ? ' on' : ''}`}
-          aria-pressed={removeBg}
-          onClick={() => setRemoveBg((v) => !v)}
+          className={`chip${mode === 'browser' ? ' on' : ''}`}
+          aria-pressed={mode === 'browser'}
+          onClick={() => setMode('browser')}
         >
-          Remove background
+          {t(lang, 'genModeBrowser')}
+        </button>
+        <button
+          type="button"
+          className={`chip${mode === 'kaggle' ? ' on' : ''}`}
+          aria-pressed={mode === 'kaggle'}
+          onClick={() => setMode('kaggle')}
+        >
+          {t(lang, 'genModeKaggle')}
         </button>
       </Row>
 
-      <details className="mesh-details">
-        <summary>Advanced (optional token, proxy, custom Space)</summary>
-        <div className="gen-adv">
-          <Row label={`Steps ${steps}`}>
-            <input type="range" min="10" max="50" step="5" value={steps} aria-label="Generation steps"
-              onChange={(e) => setSteps(Number(e.target.value))} />
-          </Row>
-          <Row label="Seed">
-            <input type="number" className="text-input" value={seed} aria-label="Generation seed"
-              onChange={(e) => setSeed(Number(e.target.value) || 0)} />
-          </Row>
-          <Row label="HF token">
+      {mode === 'browser' ? (
+        <>
+          <p className="hint cloud-note">{t(lang, 'genBrowserNote')}</p>
+          <Row label={`${t(lang, 'genDepth')} ${depth.toFixed(2)}`}>
             <input
-              type="password"
-              className="text-input"
-              placeholder="hf_... (optional, memory only)"
-              value={hfToken}
-              autoComplete="off"
-              aria-label="Hugging Face token"
-              onChange={(e) => setHfToken(e.target.value)}
+              type="range"
+              min={0.05}
+              max={0.30}
+              step={0.01}
+              value={depth}
+              aria-label={t(lang, 'genDepth')}
+              onChange={(e) => setDepth(Number(e.target.value))}
             />
           </Row>
-          <Row label="CORS proxy">
+          <Row label={`${t(lang, 'genDetail')} ${resolution}`}>
             <input
+              type="range"
+              min={32}
+              max={96}
+              step={8}
+              value={resolution}
+              aria-label={t(lang, 'genDetail')}
+              onChange={(e) => setResolution(Number(e.target.value))}
+            />
+          </Row>
+          <Row label={`${t(lang, 'genRelief')} ${relief.toFixed(2)}`}>
+            <input
+              type="range"
+              min={0}
+              max={0.4}
+              step={0.02}
+              value={relief}
+              aria-label={t(lang, 'genRelief')}
+              onChange={(e) => setRelief(Number(e.target.value))}
+            />
+          </Row>
+          <Row label="">
+            <button
+              type="button"
+              className={`chip${removeBg ? ' on' : ''}`}
+              aria-pressed={removeBg}
+              onClick={() => setRemoveBg((v) => !v)}
+            >
+              {t(lang, 'genRemoveBg')}
+            </button>
+          </Row>
+          {removeBg && (
+            <Row label={`${t(lang, 'genBgTol')} ${bgTolerance}`}>
+              <input
+                type="range"
+                min={5}
+                max={80}
+                step={1}
+                value={bgTolerance}
+                aria-label={t(lang, 'genBgTol')}
+                onChange={(e) => setBgTolerance(Number(e.target.value))}
+              />
+            </Row>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="hint cloud-note">{t(lang, 'genKaggleNote')}</p>
+          <Row label={t(lang, 'genKaggleUrlLabel')}>
+            <input
+              id="kaggle-api-url"
               type="url"
               className="text-input"
-              placeholder="https://your-worker.workers.dev"
-              value={proxyUrl}
-              aria-label="Optional CORS proxy URL"
-              onChange={(e) => setProxyUrl(e.target.value)}
+              placeholder="https://xxxx.trycloudflare.com"
+              value={kaggleUrl}
+              aria-label={t(lang, 'genKaggleUrlLabel')}
+              onChange={(e) => { setKaggleUrl(e.target.value); setGpuInfo(null) }}
             />
+            <button type="button" className="chip small" disabled={checkingGpu} onClick={() => void onCheckGpu()}>
+              <RefreshCw size={13} className="inline-ico" aria-hidden="true" />
+              {checkingGpu ? t(lang, 'genChecking') : t(lang, 'genCheckGpu')}
+            </button>
           </Row>
-          <Row label="Custom Space">
-            <input
-              type="url"
-              className="text-input"
-              placeholder="https://user-space.hf.space"
-              value={customSpaceUrl}
-              aria-label="Custom Hugging Face Space URL"
-              onChange={(e) => setCustomSpaceUrl(e.target.value)}
-            />
-          </Row>
-          <p className="hint">Your optional token stays only in memory and is never saved. Use only a proxy URL you own. Zero multi-account rotation.</p>
-        </div>
-      </details>
+          {gpuInfo && <p className="perf-note" role="status">{gpuInfo}</p>}
+
+          <details className="mesh-details kaggle-card">
+            <summary>{t(lang, 'genKaggleSetupSummary')}</summary>
+            <ol className="kaggle-steps">
+              <li>{t(lang, 'genStep1')}</li>
+              <li>{t(lang, 'genStep2')}</li>
+              <li>{t(lang, 'genStep3')}</li>
+            </ol>
+            <div className="kaggle-links">
+              {kaggleMainHref && (
+                <a className="chip small" href={kaggleMainHref} target="_blank" rel="noopener noreferrer" aria-label={t(lang, 'genOpenMain')}>
+                  <ExternalLink size={13} aria-hidden="true" /> {t(lang, 'genOpenMain')}
+                </a>
+              )}
+              {kaggleWeightsHref && (
+                <a className="chip small" href={kaggleWeightsHref} target="_blank" rel="noopener noreferrer" aria-label={t(lang, 'genOpenWeights')}>
+                  {t(lang, 'genOpenWeights')}
+                </a>
+              )}
+            </div>
+            <pre className="kaggle-code" dir="ltr"><code>{KAGGLE_API_SERVER_CELL}</code></pre>
+            <button type="button" className="chip small on" onClick={() => void copyText(KAGGLE_API_SERVER_CELL, 'genCopiedServer')}>
+              <Copy size={13} className="inline-ico" aria-hidden="true" />
+              {t(lang, 'genCopyServerCell')}
+            </button>
+
+            <div className="gen-adv">
+              <Row label={t(lang, 'genOctree')}>
+                <select
+                  value={kaggleSettings.octree_resolution}
+                  aria-label={t(lang, 'genOctree')}
+                  onChange={(e) => setKaggleSettings((s) => ({ ...s, octree_resolution: Number(e.target.value) as OctreeRes }))}
+                >
+                  {KAGGLE_OCTREE_OPTIONS.map((v) => <option key={v} value={v}>{v}</option>)}
+                </select>
+              </Row>
+              <Row label={t(lang, 'genMaxFaces')}>
+                <select
+                  value={kaggleSettings.max_faces}
+                  aria-label={t(lang, 'genMaxFaces')}
+                  onChange={(e) => setKaggleSettings((s) => ({ ...s, max_faces: Number(e.target.value) }))}
+                >
+                  {KAGGLE_FACE_OPTIONS.map((v) => <option key={v} value={v}>{v.toLocaleString()}</option>)}
+                </select>
+              </Row>
+              <Row label={t(lang, 'genViews')}>
+                <select
+                  value={kaggleSettings.texture_views}
+                  aria-label={t(lang, 'genViews')}
+                  onChange={(e) => setKaggleSettings((s) => ({ ...s, texture_views: Number(e.target.value) }))}
+                >
+                  {KAGGLE_VIEW_OPTIONS.map((v) => <option key={v} value={v}>{v}</option>)}
+                </select>
+              </Row>
+              <Row label={t(lang, 'genTexRes')}>
+                <select
+                  value={kaggleSettings.texture_resolution}
+                  aria-label={t(lang, 'genTexRes')}
+                  onChange={(e) => setKaggleSettings((s) => ({ ...s, texture_resolution: Number(e.target.value) as TextureRes }))}
+                >
+                  {KAGGLE_TEX_RES_OPTIONS.map((v) => <option key={v} value={v}>{v}px</option>)}
+                </select>
+              </Row>
+              <Row label={`${t(lang, 'genSteps')} ${kaggleSettings.steps}`}>
+                <input
+                  type="range"
+                  min={10}
+                  max={60}
+                  step={5}
+                  value={kaggleSettings.steps}
+                  aria-label={t(lang, 'genSteps')}
+                  onChange={(e) => setKaggleSettings((s) => ({ ...s, steps: Number(e.target.value) }))}
+                />
+              </Row>
+              <Row label={t(lang, 'genSeed')}>
+                <input
+                  type="number"
+                  className="text-input"
+                  value={kaggleSettings.seed}
+                  aria-label={t(lang, 'genSeed')}
+                  onChange={(e) => setKaggleSettings((s) => ({ ...s, seed: Number(e.target.value) || 0 }))}
+                />
+              </Row>
+              <pre className="kaggle-code" dir="ltr"><code>{kaggleSnippet}</code></pre>
+              <button type="button" className="chip small" onClick={() => void copyText(kaggleSnippet, 'genCopiedSettings')}>
+                <Copy size={13} className="inline-ico" aria-hidden="true" />
+                {t(lang, 'genCopySettings')}
+              </button>
+            </div>
+          </details>
+        </>
+      )}
 
       <Row label="">
-        {running ? (
+        {running && mode === 'kaggle' ? (
           <button type="button" className="btn ghost small-btn" onClick={() => abortRef.current?.abort()}>
-            <Square size={14} /> Cancel
+            <Square size={14} aria-hidden="true" /> {t(lang, 'genCancel')}
           </button>
         ) : (
-          <button type="button" className="btn small-btn" disabled={!imageFile} onClick={() => void startGenerate()}>
-            <Wand2 size={15} /> Generate 3D
+          <button type="button" className="btn small-btn" disabled={!imageFile || running} onClick={() => void runGenerate()}>
+            <Wand2 size={15} aria-hidden="true" />
+            {running ? t(lang, 'genCreating') : t(lang, 'genCreateBtn')}
           </button>
         )}
-        {lastResult && (
-          <button type="button" className="chip on" onClick={() => downloadBlob(lastResult.blob, lastResult.filename)}>
-            <Download size={14} className="inline-ico" aria-hidden="true" />
-            Download {lastResult.format.toUpperCase()}
+        <button type="button" className="chip small" onClick={() => modelInput.current?.click()}>
+          <FolderOpen size={13} className="inline-ico" aria-hidden="true" />
+          {t(lang, 'genOpenGlbZip')}
+        </button>
+        {lastOutput && (
+          <button type="button" className="chip small on" onClick={() => downloadBlob(lastOutput.blob, lastOutput.filename)}>
+            <Download size={13} className="inline-ico" aria-hidden="true" />
+            {t(lang, 'genDownloadGlb')}
           </button>
         )}
+        <input
+          ref={modelInput}
+          type="file"
+          accept={MODEL_ACCEPT}
+          multiple
+          hidden
+          onChange={(e) => { void openExistingResult(Array.from(e.target.files ?? [])); e.target.value = '' }}
+        />
       </Row>
-
-      {progress && (
-        <p className="perf-note" role="status">
-          [{progress.attempt}/{progress.totalAttempts}] {progress.message}
-        </p>
-      )}
-
-      {attempts.length > 0 && (
-        <div className="attempt-log" aria-label="Provider attempts">
-          {attempts.map((a) => (
-            <div key={`${a.providerId}-${a.reason.slice(0, 12)}`} className="outfit-meta err">
-              {a.providerName}: {a.reason}
-            </div>
-          ))}
-        </div>
-      )}
+      {lastOutput && <p className="perf-note" role="status">{lastOutput.filename} — {lastOutput.summary}</p>}
     </>
   )
 }

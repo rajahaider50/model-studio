@@ -1,7 +1,7 @@
 # HANDOFF — read this first (for any AI or developer continuing this project)
 
 Project: **Model Studio** — a browser-based 3D model studio. Owner works ONLY from a phone, with zero budget.
-Current phase: **Phase 7 complete** (all Phases 1–7 implemented: viewer, ZIP/glTF, full screen, effects/materials/particles, smooth 100MB+ mode, outfits/retargeting, GLB/OBJ/turntable export, free Image-to-3D, optional Railway/Supabase/R2/Blender cloud backend, PWA install, code-splitting, accessibility, and English/Urdu RTL i18n). Phase 6/7 setup guide: `PHASE6_7_GUIDE.md`. Feature status: `FEATURES.md`.
+Current phase: **v0.8.0** (viewer, ZIP/glTF, full screen, effects/materials/particles, smooth 100MB+ mode, outfits/retargeting, GLB/OBJ/turntable export, 16-bone browser Auto-Rig, unified in-app 3D Gen with Instant Browser 3D + Live Kaggle Dual-T4 Hunyuan3D 2.1 API, PWA install, code-splitting, accessibility, and English/Urdu RTL i18n). All old Hugging Face Spaces and Supabase/Railway/R2/Blender cloud integrations were removed per user request. Feature status: `FEATURES.md`.
 
 ## Rules for the next AI (do not break these)
 1. **Do not rewrite or "clean up" working code.** Extend it. Change only the files your task needs.
@@ -43,28 +43,24 @@ src/
   lib/zipWrite.ts     zero-dependency stored ZIP writer (CRC32 + headers) for turntable PNG export
   lib/export.ts       GLB (GLTFExporter), Mixamo OBJ (OBJExporter), and turntable orbit math
   lib/exportBridge.ts connects ExportTab to live Scene export handlers
-  lib/providers/      Phase 5 Image-to-3D adapter interface, HTTPS URL validator, Gradio 4/5 REST+SSE client, HF Space adapters, fallback orchestrator
-  config/services.ts  editable optional VITE_* defaults for Phase 6 services
-  lib/cloud.ts        zero-dependency Supabase Auth, Railway/R2 presign, and Blender cleanup client
+  lib/urlSafety.ts    HTTPS & private-host validator (`validateHttpsUrl`, `safeExternalHref`)
+  lib/imageToMesh.ts  In-browser Image -> inflated 3D silhouette GLB generator (zero server/GPU)
+  lib/kaggleClient.ts Direct HTTPS client for the running Kaggle Dual-T4 Hunyuan3D 2.1 API server
   lib/i18n.ts         lightweight English (LTR) & Urdu (RTL) dictionary + safe language persistence
   hooks/usePWAInstall.ts  native beforeinstallprompt + standalone + iOS detection
   hooks/useOnlineStatus.ts reactive navigator.onLine hook
   lib/autorig.ts      browser-side 16-bone humanoid auto-rigging + 4 starter animation clips
-  lib/kaggle.ts       Kaggle Free Dual-T4 Hunyuan3D 2.1 URLs, safe clamping, Python SETTINGS cell builder
+  lib/kaggle.ts       Kaggle Free Dual-T4 Hunyuan3D 2.1 URLs, safe clamping, Python SETTINGS + API Server cell builders
   components/Scene.tsx   R3F Canvas: Model + OutfitModel, export bridge, Rig, Capture, baked shadows, Bloom
   components/ExportTab.tsx   Phase 4 Export UI (GLB, OBJ, turntable ZIP)
   components/RigTab.tsx      Browser Auto-Rig UI (joint sliders, add bones, download rigged GLB)
-  components/GenerateTab.tsx Phase 5 Image-to-3D UI (Kaggle dual-T4 Hunyuan3D 2.1 + free HF Spaces fallback)
-  components/CloudTab.tsx    Phase 6 Cloud UI (Supabase auth, R2 projects, Blender cleanup)
+  components/GenerateTab.tsx Unified in-app 3D Gen UI (Instant Browser 3D + Live Kaggle Dual-T4 API)
   components/PWAInstallButton.tsx Phase 7 install button + iOS Safari modal
   components/OfflineBanner.tsx    Phase 7 static offline notice
-  components/Panel.tsx   lazy tabs: Animation / Scene / Effects / Materials / Outfits / Export / Rig / 3D Gen / Cloud / Details
+  components/Panel.tsx   lazy tabs: Animation / Scene / Effects / Materials / Outfits / Export / Rig / 3D Gen / Details
   components/ViewerBar.tsx  floating viewer buttons; full screen mode and its tools
   components/ErrorBoundary.tsx  catches loader errors -> toast
-backend/              FastAPI backend for Railway (Supabase JWT, R2 presigned PUT/GET, Blender proxy)
-supabase/schema.sql   projects + looks tables with strict RLS policies
-blender-space/        Hugging Face Docker Space (FastAPI + headless Blender bpy cleanup script)
-kaggle-hunyuan3d/     MIT-licensed Hunyuan3D 2.1 dual-T4 Kaggle notebooks + weights builder + build_notebook.py
+kaggle-hunyuan3d/     MIT-licensed Hunyuan3D 2.1 dual-T4 Kaggle notebooks + weights builder + build_notebook.py + kaggle_api_server.py
 public/demo.glb       generated test model (cube, animations "Spin" and "Bob")
 src/test/             vitest: lib tests use the real demo.glb; panel tests use jsdom
 ```
@@ -82,6 +78,7 @@ Edits are keyed by material name (`materialKeys`), so a saved look re-applies to
 - Main JS bundle is ~1.1 MB (three.js). Acceptable now; code-split later if needed.
 
 ## Changelog
+- 0.8.0 Clean in-app 3D Gen: Removed ALL Hugging Face Spaces/providers and ALL Supabase/Railway/R2/Blender cloud files, tabs, and env vars (`backend/`, `supabase/`, `blender-space/`, `src/lib/providers/`, `src/config/`, `CloudTab.tsx`, `cloud.ts`). Added `src/lib/urlSafety.ts`, `src/lib/imageToMesh.ts` (real in-browser silhouette-inflated textured 3D GLB generator), `kaggle-hunyuan3d/kaggle_api_server.py` (FastAPI wrapper over dual-T4 Hunyuan3D 2.1 workers), and `src/lib/kaggleClient.ts` (direct HTTPS image upload -> GLB straight onto the stage). Rebuilt `GenerateTab.tsx` with both modes inside Model Studio and fixed `imageToMesh.ts` vertical UV orientation for `flipY = false`.
 - 0.7.2 Kaggle Hunyuan3D 2.1 integration: Imported MIT-licensed `Gaurav-Kumar98/hunyuan3d-2.1-kaggle` notebooks into `kaggle-hunyuan3d/`. Added `src/lib/kaggle.ts` (verified deep links, dual-T4 safe clamping, Python `SETTINGS` cell generator), preserved HTTPS query strings in `safeExternalHref`, added the Kaggle Free GPU workflow card + 1-tap GLB/ZIP loader inside `GenerateTab.tsx`, full English/Urdu i18n, and `src/test/kaggle.test.ts`.
 - 0.7.1 Auto-Rig merge: Merged `model-studio-rig.zip` browser auto-rigging (`src/lib/autorig.ts`, `src/components/RigTab.tsx`, `src/test/autorig.test.ts`) with full Phases 1–7 (`3D Gen`, `Cloud`, `backend/`, `blender-space/`, `supabase/` all preserved). Added zero-height and NaN-weight safety guards, design-system styling, and full English/Urdu i18n keys.
 - 0.7.0 Phase 6 & 7: Added optional Phase 6 cloud stack (`backend/` FastAPI for Railway, `supabase/schema.sql` with RLS, `blender-space/` headless Blender Docker Space, `src/config/services.ts`, `src/lib/cloud.ts`, `src/components/CloudTab.tsx`). Added Phase 7 polish (`vite-plugin-pwa` with custom `any`/`maskable`/`apple-touch-icon` icons, `PWAInstallButton`, static `OfflineBanner`, `src/lib/i18n.ts` English/Urdu RTL toggle, `React.lazy` tabs + Rollup `manualChunks` code-splitting, skip link, keyboard RTL-aware tablist, ARIA wiring, `aria-live`). Added `docs/PHASE6_7_GUIDE.md`.

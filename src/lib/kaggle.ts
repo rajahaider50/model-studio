@@ -87,3 +87,16 @@ export function buildKaggleSettingsSnippet(input: Partial<KaggleHunyuanSettings>
     ')',
   ].join('\n')
 }
+
+/** Copyable Kaggle cell that starts kaggle_api_server.py with a free Cloudflare HTTPS tunnel. */
+export const KAGGLE_API_SERVER_CELL = [
+  '# Run AFTER notebook cells 1–4 finish setting up /tmp/hy3d/',
+  '!pip install -q fastapi uvicorn python-multipart',
+  '!wget -q https://raw.githubusercontent.com/rajahaider50/model-studio/main/kaggle-hunyuan3d/kaggle_api_server.py -O /tmp/kaggle_api_server.py',
+  '!wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -O /tmp/cloudflared && chmod +x /tmp/cloudflared',
+  'import os, subprocess, time',
+  'os.environ["HY3DGEN_MODELS"] = WEIGHTS',
+  'subprocess.Popen(["uvicorn", "kaggle_api_server:app", "--host", "127.0.0.1", "--port", "7860"], cwd="/tmp")',
+  'time.sleep(2)',
+  '! /tmp/cloudflared tunnel --url http://127.0.0.1:7860',
+].join('\n')

@@ -31,13 +31,11 @@
 | Large-file & full screen smooth performance mode (auto/smooth/high, baked shadows, GPU disposal) | DONE | lib/perf.ts, Scene.tsx, styles.css |
 | GLB export (material edits, outfits, optional animations) | DONE | lib/export.ts, lib/exportBridge.ts, ExportTab.tsx |
 | OBJ export for Mixamo + PNG turntable frames (ZIP) | DONE | lib/export.ts, lib/zipWrite.ts, ExportTab.tsx |
-| Image-to-3D (free HF Spaces: Hunyuan3D-2, TRELLIS, TripoSR, InstantMesh, fallback chain) | DONE | lib/providers/*, GenerateTab.tsx |
-| Accounts & cloud storage (Railway FastAPI, Supabase Auth/RLS, Cloudflare R2) | DONE (code ready; connect keys) | backend/*, supabase/schema.sql, src/config/services.ts, lib/cloud.ts, CloudTab.tsx |
-| Headless Blender cleanup Docker Space (merge, normals, decimate, ground) | DONE (code ready; deploy Space) | blender-space/*, lib/cloud.ts, CloudTab.tsx |
+| Image-to-3D: Instant 3D (Browser) silhouette-inflated textured GLB | DONE | lib/imageToMesh.ts, GenerateTab.tsx |
+| Image-to-3D: Live Kaggle Dual-T4 Hunyuan3D 2.1 API (direct HTTPS upload -> GLB on stage) | DONE | kaggle-hunyuan3d/kaggle_api_server.py, lib/kaggle.ts, lib/kaggleClient.ts, GenerateTab.tsx |
 | PWA install (Android/Desktop native prompt + iOS Safari guide + offline banner) | DONE | vite.config.ts, public/pwa-*.png, usePWAInstall.ts, PWAInstallButton.tsx, OfflineBanner.tsx |
 | Code-splitting (lazy tabs + manual vendor chunks) | DONE | Panel.tsx, vite.config.ts |
 | Accessibility pass (skip link, keyboard tablist, ARIA wiring, aria-live) | DONE | App.tsx, Panel.tsx, styles.css |
-| Kaggle Free GPU (Hunyuan3D 2.1 dual T4 notebooks + SETTINGS generator + GLB/ZIP loader) | DONE | kaggle-hunyuan3d/*, lib/kaggle.ts, GenerateTab.tsx |
 | Browser auto-rigging (16 humanoid bones + 4 animations, GLB download) | DONE | lib/autorig.ts, RigTab.tsx |
 | i18n English (LTR) & Urdu (RTL) toggle | DONE | lib/i18n.ts, store.ts, App.tsx, Panel.tsx |
 | FBX / OBJ import | TODO (idea) | |

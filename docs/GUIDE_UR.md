@@ -98,69 +98,23 @@ git push
 
 ---
 
-# فیز 4 اور 5 اپڈیٹ: ایکسپورٹ اور فری Image-to-3D
+# ورژن 0.8.0 اپڈیٹ — سادہ اور مکمل ان-ایپ `3D Gen` (Hugging Face اور Cloud ہٹا دیے گئے)
 
-## فیز 4 — Export ٹیب
-- **Export GLB:** آپ کے تبدیل شدہ رنگ/میٹریل، ٹیکسچر، دکھنے والے آؤٹ فٹ اور اینیمیشن کے ساتھ `.glb` فائل بناتا ہے۔
-- **Export OBJ (Mixamo):** Mixamo آٹو رگنگ کے لیے صاف `.obj` فائل ایکسپورٹ کرتا ہے (چھپے ہوئے body parts شامل نہیں ہوتے)۔
-- **PNG Turntable (ZIP):** 4 سے 24 فریم (360°) مختلف زاویوں سے رینڈر کر کے ایک `.zip` فائل میں ڈاؤن لوڈ کرتا ہے۔
+## کیا ہٹا دیا گیا
+- تمام پرانی Hugging Face Spaces لائبریریز، HF ٹوکن فیلڈز، CORS proxy، اور تمام Supabase / Railway / Cloudflare R2 / Blender Cloud ٹیب اور فائلیں مکمل ہٹا دی گئی ہیں۔
 
-## فیز 5 — 3D Gen ٹیب (صرف فری پرووائیڈرز)
-- ریفرنس تصویر (`.png`, `.jpg`, `.webp`) چنیں اور **Generate 3D** دبائیں۔
-- ترتیب وار فال بیک: **Hunyuan3D-2 → TRELLIS → TripoSR → InstantMesh** (کوئی ملٹی اکاؤنٹ روٹیشن نہیں)۔
-- اگر کسی Space پر CORS یا ZeroGPU quota ایرر آئے تو:
-  1. براہِ راست لنک بٹن سے وہ Space الگ ٹیب میں کھول کر `.glb` بنا لیں۔
-  2. یا فری Hugging Face read token کو **Advanced → HF token** میں ڈالیں (صرف memory میں رہتا ہے، کہیں save نہیں ہوتا)۔
-  3. یا فری Cloudflare Worker CORS proxy کا طریقہ **`docs/PHASE4_5_GUIDE.md`** میں دیکھ لیں۔
+## نیا `3D Gen` ٹیب (اپنی ہی ویب سائٹ کے اندر!)
+اب تصویر چن کر **سیدھا اسی ویب سائٹ میں** 3D ماڈل بنا کر اوپر اسٹیج پر دیکھیں:
+1. **Instant 3D (Browser):** بغیر کسی سرور یا GPU کے فوراً آپ کے فون / GitHub Pages پر چلتا ہے۔ تصویر کا بیک گراؤنڈ ہٹا کر حقیقی 3D ابھرے ہوئے (inflated textured) `.glb` ماڈل میں بدل کر سیدھا اوپر دکھاتا ہے۔ *(واضح نوٹ: یہ سِلhouٹ بیسڈ 3D میش ہے، مکمل 360° AI ایناٹومی نہیں۔)*
+2. **Full AI 3D (Kaggle GPU):** مکمل رنگین PBR ٹیکسچر والے **Hunyuan3D 2.1** کریکٹر کے لیے:
+   - ایک بار فون-ویریفائیڈ Kaggle اکاؤنٹ پر `kaggle-hunyuan3d/hunyuan3d_2_1_weights_builder.ipynb` اور `hunyuan3d_2_1_kaggle_dual_t4.ipynb` (GPU T4 ×2، Internet On) کھولیں۔
+   - **3D Gen → Kaggle GPU API setup** سے **Server Cell** کاپی کر کے Kaggle میں چلائیں؛ وہ ایک فری `https://*.trycloudflare.com` لنک دے گا۔
+   - وہ لنک اپنی ویب سائٹ کے **3D Gen** ٹیب میں پیسٹ کریں، **Check GPU** دبائیں، پھر تصویر ڈال کر **Create 3D character** دبائیں — تیار شدہ اصلی `.glb` کریکٹر **سیدھا اوپر اسٹیج پر** لوڈ ہو جائے گا!
 
 ## GitHub اپڈیٹ
 ```
 cd ~/model-studio
 git add .
-git commit -m "Phase 4 & 5: export and free Image-to-3D"
+git commit -m "v0.8.0: remove HF/Cloud, unified in-app 3D Gen"
 git push
 ```
-
----
-
-# فیز 6 اور 7 اپڈیٹ: کلاؤڈ بیک اینڈ، Blender، PWA اور اردو/انگلش
-
-## فیز 6 — Cloud ٹیب (مکمل اختیاری، مفت ٹئیر)
-اگر تمام خانے خالی رہیں تو ایپ 100٪ لوکل چلتی ہے۔ کنیکٹ کرنے کے لیے ہر سروس کی تفصیل اور ایڈٹ کرنے والی فائلیں **`docs/PHASE6_7_GUIDE.md`** میں درج ہیں:
-- **ڈیفالٹ لنکس کی فائل:** `src/config/services.ts` اور `.env.example` (صرف `VITE_*` پبلک لنکس؛ کوئی پرائیویٹ کی نہیں)
-- **Supabase (اکاؤنٹ اور ڈیٹابیس):** `supabase/schema.sql` کو SQL Editor میں چلائیں
-- **Cloudflare R2 (فائل اسٹوریج):** پرائیویٹ کیز صرف Railway Variables (`backend/.env.example`) میں ڈالیں
-- **Railway FastAPI بیک اینڈ:** `backend/app.py`, `backend/config.py`, `backend/Dockerfile`, `backend/railway.json`
-- **Hugging Face Blender Docker Space:** `blender-space/process_model.py`, `blender-space/server.py`, `blender-space/Dockerfile` (ماڈل کلین اپ، ورٹیسز مرج، نارملز، ڈیسیمیٹ، گراؤنڈ)
-
-## فیز 7 — پالش اور انسٹال
-- **PWA انسٹال:** اوپر **Install** بٹن سے فون/ڈیسک ٹاپ پر ایپ کی طرح انسٹال کریں۔ iPhone پر گائیڈ کھلتا ہے (`Add to Home Screen`)۔
-- **آف لائن بینر:** انٹرنیٹ بند ہو تو اوپر بینر آتا ہے لیکن لوکل 3D ویور اور ایکسپورٹ چلتے رہتے ہیں۔
-- **اردو / انگلش:** اوپر **اردو / EN** بٹن سے پورا انٹرفیس RTL اردو یا LTR انگلش میں بدلیں۔ تراجم **`src/lib/i18n.ts`** میں ایڈٹ کریں۔
-- **تیز لوڈنگ اور ایکسیسبیلیٹی:** بھاری ٹیبز (`Export`, `3D Gen`, `Cloud`) الگ چنکس میں لوڈ ہوتے ہیں، کی بورڈ ایرو نیویگیشن اور اسکرین ریڈر لیبلز شامل ہیں۔
-
-## GitHub اپڈیٹ
-```
-cd ~/model-studio
-git add .
-git commit -m "Phase 6 & 7: cloud stack, Blender Space, PWA, i18n, a11y"
-git push
-```
-
----
-
-# آٹو رِگ اپڈیٹ (`model-studio-rig.zip` انضمام)
-- اب نیا **Rig / ہڈیاں** ٹیب موجود ہے (تمام پرانے فیچرز بشمول `3D Gen` اور `Cloud` محفوظ ہیں)۔
-- سیدھا کھڑا، سامنے رخ، A-pose ماڈل کھولیں، سلائیڈرز سے کندھوں/کلائی/کولہے/ٹانگوں کی جگہ سیٹ کریں اور **Add bones / ہڈیاں لگائیں** دبائیں۔
-- یہ براہِ راست براؤزر میں 16 ہڈیاں اور 4 اینیمیشن (**Idle، Wave، Explain، Walk**) شامل کر کے `rigged.glb` ڈاؤن لوڈ اور لوڈ کر دیتا ہے۔ (انگلیوں کی ہڈیاں شامل نہیں۔)
-
----
-
-# Kaggle فری GPU (Hunyuan3D 2.1 — T4 ×2)
-اب `Gaurav-Kumar98/hunyuan3d-2.1-kaggle` (MIT license) کی نوٹ بکس **`kaggle-hunyuan3d/`** فولڈر میں اور مکمل ورک فلو **`3D Gen`** ٹیب کے اندر شامل ہے:
-1. Kaggle اکاؤنٹ بنا کر فون نمبر verify کریں (T4 ×2 کے لیے)۔
-2. `hunyuan3d_2_1_weights_builder.ipynb` ایک دفعہ چلائیں (GPU کے بغیر، Internet آن) تاکہ 17.8 GB ماڈل فائلیں آپ کے پرائیویٹ Kaggle dataset میں محفوظ رہیں۔
-3. `hunyuan3d_2_1_kaggle_dual_t4.ipynb` کھول کر **GPU T4 ×2** اور **Internet: On** کریں۔ **3D Gen** ٹیب کے **Kaggle SETTINGS کوڈ جنریٹر** سے اپنی مرضی کی سیٹنگز کاپی کر کے Cell 5 میں پیسٹ کر سکتے ہیں۔
-4. تیار شدہ `textured_mesh.glb` یا `hy3d_results.zip` ڈاؤن لوڈ کر کے **3D Gen → GLB / ZIP کھولیں** بٹن سے لوڈ کریں، پھر **Rig / ہڈیاں** ٹیب یا Mixamo سے رِگ اور ایکسپورٹ کریں۔
-
-
