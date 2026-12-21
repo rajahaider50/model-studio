@@ -93,7 +93,9 @@ rm -f "$PID_FILE"
 LOCAL_URL="http://127.0.0.1:$PORT"
 LAN_IP=""
 if command -v ip >/dev/null 2>&1; then
-  LAN_IP="$(ip route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if ($i=="src") {print $(i+1); exit}}')"
+  # Some Termux/Android builds return a non-zero status for `ip route get`.
+  # LAN discovery is optional and must never prevent the local server starting.
+  LAN_IP="$(ip route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if ($i=="src") {print $(i+1); exit}}' || true)"
 fi
 
 cat <<EOF
