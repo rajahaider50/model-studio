@@ -160,6 +160,10 @@ describe('Panel (client render)', () => {
     const tab = [...el.querySelectorAll('button[role="tab"]')].find((b) => b.textContent === '3D Gen') as HTMLButtonElement
     await act(async () => { tab.click() })
     await waitForContent(el, 'Hunyuan3D-2')
+    expect(el.textContent).toContain('Kaggle Free GPU — Hunyuan3D 2.1 (T4 ×2)')
+    expect(el.querySelector('a[aria-label="Open in Kaggle"]')?.getAttribute('href')).toContain(
+      'https://kaggle.com/kernels/welcome?src=',
+    )
     expect(el.textContent).toContain('Hunyuan3D-2')
     expect(el.textContent).toContain('TRELLIS')
     expect(el.textContent).toContain('TripoSR')

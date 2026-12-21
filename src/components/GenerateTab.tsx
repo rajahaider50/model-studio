@@ -1,8 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
-import { Download, ExternalLink, ImagePlus, Square, Wand2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Copy, Download, ExternalLink, FolderOpen, ImagePlus, Square, Wand2 } from 'lucide-react'
 import { useStore } from '../store'
 import { formatBytes } from '../lib/files'
 import { downloadBlob } from '../lib/download'
+import { BundleError, prepareModel } from '../lib/bundle'
+import { t } from '../lib/i18n'
+import {
+  DEFAULT_KAGGLE_SETTINGS,
+  KAGGLE_FACE_OPTIONS,
+  KAGGLE_HY3D_URLS,
+  KAGGLE_OCTREE_OPTIONS,
+  KAGGLE_TEX_RES_OPTIONS,
+  KAGGLE_VIEW_OPTIONS,
+  buildKaggleSettingsSnippet,
+  type KaggleHunyuanSettings,
+  type OctreeRes,
+  type TextureRes,
+} from '../lib/kaggle'
 import {
   DEFAULT_PROVIDER_ORDER,
   HF_SPACE_PROVIDERS,
@@ -17,6 +31,8 @@ import {
   type ProviderId,
 } from '../lib/providers'
 
+const MODEL_ACCEPT = '.glb,.gltf,.bin,.zip,.png,.jpg,.jpeg,.webp,model/gltf-binary,model/gltf+json,application/zip'
+
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="row">
@@ -27,12 +43,18 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 export default function GenerateTab() {
+  const lang = useStore((s) => s.lang)
   const setSource = useStore((s) => s.setSource)
   const setNotice = useStore((s) => s.setNotice)
   const setError = useStore((s) => s.setError)
+  const setLoading = useStore((s) => s.setLoading)
 
   const fileInput = useRef<HTMLInputElement>(null)
+  const modelInput = useRef<HTMLInputElement>(null)
   const abortRef = useRef<AbortController | null>(null)
+
+  const [kaggleSettings, setKaggleSettings] = useState<KaggleHunyuanSettings>(DEFAULT_KAGGLE_SETTINGS)
+  const kaggleSnippet = useMemo(() => buildKaggleSettingsSnippet(kaggleSettings), [kaggleSettings])
 
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
@@ -58,6 +80,31 @@ export default function GenerateTab() {
   useEffect(() => () => {
     abortRef.current?.abort()
   }, [])
+
+  const openKaggleResult = async (files: File[]) => {
+    if (files.length === 0) return
+    setLoading(true)
+    try {
+      const m = await prepareModel(files)
+      setSource({ url: m.url, name: m.name, bytes: m.bytes, revoke: true, extraUrls: m.extraUrls, assets: m.assets })
+      setNotice(m.notice)
+    } catch (e) {
+      setError(e instanceof BundleError ? e.message : `Could not open this file. ${e instanceof Error ? e.message : ''}`)
+    }
+  }
+
+  const copyKaggleSettings = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(kaggleSnippet)
+        setNotice(t(lang, 'kaggleCopiedNotice'))
+      } else {
+        setNotice(t(lang, 'kaggleCopyFailed'))
+      }
+    } catch {
+      setNotice(t(lang, 'kaggleCopyFailed'))
+    }
+  }
 
   const pickImage = (file: File | undefined) => {
     if (!file) return
@@ -147,8 +194,138 @@ export default function GenerateTab() {
     }
   }
 
+  const kaggleMainHref = safeExternalHref(KAGGLE_HY3D_URLS.mainNotebook)
+  const kaggleWeightsHref = safeExternalHref(KAGGLE_HY3D_URLS.weightsNotebook)
+  const kaggleRepoHref = safeExternalHref(KAGGLE_HY3D_URLS.repo)
+
   return (
     <>
+      <div className="kaggle-card" aria-label={t(lang, 'kaggleTitle')}>
+        <p className="hint tight">{t(lang, 'kaggleTitle')}</p>
+        <p className="hint cloud-note">{t(lang, 'kaggleHonestNote')}</p>
+        <ol className="kaggle-steps">
+          <li>{t(lang, 'kaggleStep1')}</li>
+          <li>{t(lang, 'kaggleStep2')}</li>
+          <li>{t(lang, 'kaggleStep3')}</li>
+          <li>{t(lang, 'kaggleStep4')}</li>
+        </ol>
+        <div className="kaggle-links">
+          {kaggleMainHref && (
+            <a
+              className="btn small-btn"
+              href={kaggleMainHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t(lang, 'kaggleOpenMain')}
+            >
+              <ExternalLink size={14} aria-hidden="true" />
+              {t(lang, 'kaggleOpenMain')}
+            </a>
+          )}
+          {kaggleWeightsHref && (
+            <a
+              className="chip small"
+              href={kaggleWeightsHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t(lang, 'kaggleOpenWeights')}
+            >
+              {t(lang, 'kaggleOpenWeights')}
+            </a>
+          )}
+          {kaggleRepoHref && (
+            <a
+              className="chip small"
+              href={kaggleRepoHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t(lang, 'kaggleOpenRepo')}
+            >
+              {t(lang, 'kaggleOpenRepo')}
+            </a>
+          )}
+          <button type="button" className="chip small on" onClick={() => modelInput.current?.click()}>
+            <FolderOpen size={13} className="inline-ico" aria-hidden="true" />
+            {t(lang, 'kaggleOpenResult')}
+          </button>
+          <input
+            ref={modelInput}
+            type="file"
+            accept={MODEL_ACCEPT}
+            multiple
+            hidden
+            onChange={(e) => { void openKaggleResult(Array.from(e.target.files ?? [])); e.target.value = '' }}
+          />
+        </div>
+
+        <details className="mesh-details">
+          <summary>{t(lang, 'kaggleSettingsTitle')}</summary>
+          <div className="gen-adv">
+            <Row label={t(lang, 'kaggleOctree')}>
+              <select
+                value={kaggleSettings.octree_resolution}
+                aria-label={t(lang, 'kaggleOctree')}
+                onChange={(e) => setKaggleSettings((s) => ({ ...s, octree_resolution: Number(e.target.value) as OctreeRes }))}
+              >
+                {KAGGLE_OCTREE_OPTIONS.map((v) => <option key={v} value={v}>{v}</option>)}
+              </select>
+            </Row>
+            <Row label={t(lang, 'kaggleMaxFaces')}>
+              <select
+                value={kaggleSettings.max_faces}
+                aria-label={t(lang, 'kaggleMaxFaces')}
+                onChange={(e) => setKaggleSettings((s) => ({ ...s, max_faces: Number(e.target.value) }))}
+              >
+                {KAGGLE_FACE_OPTIONS.map((v) => <option key={v} value={v}>{v.toLocaleString()}</option>)}
+              </select>
+            </Row>
+            <Row label={t(lang, 'kaggleViews')}>
+              <select
+                value={kaggleSettings.texture_views}
+                aria-label={t(lang, 'kaggleViews')}
+                onChange={(e) => setKaggleSettings((s) => ({ ...s, texture_views: Number(e.target.value) }))}
+              >
+                {KAGGLE_VIEW_OPTIONS.map((v) => <option key={v} value={v}>{v}</option>)}
+              </select>
+            </Row>
+            <Row label={t(lang, 'kaggleTexRes')}>
+              <select
+                value={kaggleSettings.texture_resolution}
+                aria-label={t(lang, 'kaggleTexRes')}
+                onChange={(e) => setKaggleSettings((s) => ({ ...s, texture_resolution: Number(e.target.value) as TextureRes }))}
+              >
+                {KAGGLE_TEX_RES_OPTIONS.map((v) => <option key={v} value={v}>{v}px</option>)}
+              </select>
+            </Row>
+            <Row label={`${t(lang, 'kaggleSteps')} ${kaggleSettings.steps}`}>
+              <input
+                type="range"
+                min={10}
+                max={60}
+                step={5}
+                value={kaggleSettings.steps}
+                aria-label={t(lang, 'kaggleSteps')}
+                onChange={(e) => setKaggleSettings((s) => ({ ...s, steps: Number(e.target.value) }))}
+              />
+            </Row>
+            <Row label={t(lang, 'kaggleSeed')}>
+              <input
+                type="number"
+                className="text-input"
+                value={kaggleSettings.seed}
+                aria-label={t(lang, 'kaggleSeed')}
+                onChange={(e) => setKaggleSettings((s) => ({ ...s, seed: Number(e.target.value) || 0 }))}
+              />
+            </Row>
+            <pre className="kaggle-code" dir="ltr"><code>{kaggleSnippet}</code></pre>
+            <button type="button" className="chip small on" onClick={() => void copyKaggleSettings()}>
+              <Copy size={13} className="inline-ico" aria-hidden="true" />
+              {t(lang, 'kaggleCopySettings')}
+            </button>
+          </div>
+        </details>
+      </div>
+
       <Row label="Reference">
         <button type="button" className="chip on" disabled={running} onClick={() => fileInput.current?.click()}>
           <ImagePlus size={14} className="inline-ico" aria-hidden="true" />

@@ -46,10 +46,18 @@ export function validateHttpsUrl(raw: string, label = 'URL'): UrlValidation {
   return { ok: true, url: normalized }
 }
 
-/** Validates an href before rendering it as a clickable external link. */
+/** Validates an href before rendering it as a clickable external link (preserves safe query strings). */
 export function safeExternalHref(raw: string): string | null {
-  const res = validateHttpsUrl(raw, 'Link')
-  return res.ok ? res.url : null
+  let parsed: URL
+  try {
+    parsed = new URL(raw.trim())
+  } catch {
+    return null
+  }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return null
+  if (!validateHttpsUrl(parsed.origin, 'Link').ok) return null
+  parsed.hash = ''
+  return parsed.search ? parsed.toString() : parsed.toString().replace(/\/+$/, '')
 }
 
 /** Builds the target URL, optionally routed through a user-configured HTTPS proxy. */

@@ -154,3 +154,13 @@ git push
 - سیدھا کھڑا، سامنے رخ، A-pose ماڈل کھولیں، سلائیڈرز سے کندھوں/کلائی/کولہے/ٹانگوں کی جگہ سیٹ کریں اور **Add bones / ہڈیاں لگائیں** دبائیں۔
 - یہ براہِ راست براؤزر میں 16 ہڈیاں اور 4 اینیمیشن (**Idle، Wave، Explain، Walk**) شامل کر کے `rigged.glb` ڈاؤن لوڈ اور لوڈ کر دیتا ہے۔ (انگلیوں کی ہڈیاں شامل نہیں۔)
 
+---
+
+# Kaggle فری GPU (Hunyuan3D 2.1 — T4 ×2)
+اب `Gaurav-Kumar98/hunyuan3d-2.1-kaggle` (MIT license) کی نوٹ بکس **`kaggle-hunyuan3d/`** فولڈر میں اور مکمل ورک فلو **`3D Gen`** ٹیب کے اندر شامل ہے:
+1. Kaggle اکاؤنٹ بنا کر فون نمبر verify کریں (T4 ×2 کے لیے)۔
+2. `hunyuan3d_2_1_weights_builder.ipynb` ایک دفعہ چلائیں (GPU کے بغیر، Internet آن) تاکہ 17.8 GB ماڈل فائلیں آپ کے پرائیویٹ Kaggle dataset میں محفوظ رہیں۔
+3. `hunyuan3d_2_1_kaggle_dual_t4.ipynb` کھول کر **GPU T4 ×2** اور **Internet: On** کریں۔ **3D Gen** ٹیب کے **Kaggle SETTINGS کوڈ جنریٹر** سے اپنی مرضی کی سیٹنگز کاپی کر کے Cell 5 میں پیسٹ کر سکتے ہیں۔
+4. تیار شدہ `textured_mesh.glb` یا `hy3d_results.zip` ڈاؤن لوڈ کر کے **3D Gen → GLB / ZIP کھولیں** بٹن سے لوڈ کریں، پھر **Rig / ہڈیاں** ٹیب یا Mixamo سے رِگ اور ایکسپورٹ کریں۔
+
+

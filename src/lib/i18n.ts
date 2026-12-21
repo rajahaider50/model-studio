@@ -190,6 +190,28 @@ const EN = {
   rigResetDefaults: 'Reset sliders',
   rigDownloadGlb: 'Download rigged GLB',
   rigDoneNotice: 'Auto-rig complete — added 16 bones and 4 animations (Idle, Wave, Explain, Walk).',
+
+  // Kaggle Free GPU (Hunyuan3D 2.1)
+  kaggleTitle: 'Kaggle Free GPU — Hunyuan3D 2.1 (T4 ×2)',
+  kaggleHonestNote: 'GitHub Pages / Vercel have no GPU. Run Hunyuan3D 2.1 free on Kaggle dual T4 GPUs, then open the textured GLB or hy3d_results.zip right here to view, rig, animate, and export.',
+  kaggleStep1: 'Verify your Kaggle account with a phone number (unlocks T4 ×2).',
+  kaggleStep2: 'Run Weights Builder once (no GPU, Internet On) to save 17.8 GB weights privately in Kaggle.',
+  kaggleStep3: 'Open Main Notebook with Accelerator: GPU T4 ×2 and Internet: On, upload your A-pose image, and Run All.',
+  kaggleStep4: 'Download textured_mesh.glb or hy3d_results.zip, then open it below (or rig it in the Rig tab).',
+  kaggleOpenMain: 'Open in Kaggle',
+  kaggleOpenWeights: 'Weights Builder',
+  kaggleOpenRepo: 'GitHub Repo',
+  kaggleOpenResult: 'Open GLB / ZIP',
+  kaggleSettingsTitle: 'Kaggle SETTINGS cell generator',
+  kaggleOctree: 'Octree res',
+  kaggleMaxFaces: 'Max faces',
+  kaggleViews: 'Texture views',
+  kaggleTexRes: 'Texture res',
+  kaggleSteps: 'Steps',
+  kaggleSeed: 'Seed',
+  kaggleCopySettings: 'Copy SETTINGS',
+  kaggleCopiedNotice: 'Copied Kaggle SETTINGS block. Paste it into Cell 5 of the notebook.',
+  kaggleCopyFailed: 'Clipboard unavailable — select and copy the SETTINGS box below.',
 } as const
 
 export type TranslationKey = keyof typeof EN
@@ -377,6 +399,28 @@ const UR: Record<TranslationKey, string> = {
   rigResetDefaults: 'ری سیٹ',
   rigDownloadGlb: 'GLB ڈاؤن لوڈ کریں',
   rigDoneNotice: 'آٹو رِگ مکمل — 16 ہڈیاں اور 4 اینیمیشن شامل ہو گئیں۔',
+
+  // Kaggle Free GPU (Hunyuan3D 2.1)
+  kaggleTitle: 'Kaggle فری GPU — Hunyuan3D 2.1 (T4 ×2)',
+  kaggleHonestNote: 'GitHub Pages / Vercel پر GPU نہیں ہوتا۔ Hunyuan3D 2.1 کو Kaggle کے فری T4 ×2 پر چلائیں اور تیار شدہ GLB یا hy3d_results.zip یہیں کھول کر دیکھیں، رِگ کریں، چلائیں اور ایکسپورٹ کریں۔',
+  kaggleStep1: 'Kaggle اکاؤنٹ بنا کر فون نمبر verify کریں (T4 ×2 کے لیے)۔',
+  kaggleStep2: 'Weights Builder نوٹ بک ایک بار چلائیں (GPU بغیر، Internet آن) تاکہ 17.8 GB ماڈل فائلیں آپ کے Kaggle میں محفوظ ہو جائیں۔',
+  kaggleStep3: 'مین نوٹ بک میں GPU T4 ×2 اور Internet آن کریں، A-pose تصویر اپ لوڈ کریں اور Run All دبائیں۔',
+  kaggleStep4: 'textured_mesh.glb یا hy3d_results.zip ڈاؤن لوڈ کر کے نیچے کھولیں (اور پھر Rig ٹیب میں ہڈیاں لگائیں)۔',
+  kaggleOpenMain: 'Kaggle میں کھولیں',
+  kaggleOpenWeights: 'Weights Builder',
+  kaggleOpenRepo: 'GitHub ریپو',
+  kaggleOpenResult: 'GLB / ZIP کھولیں',
+  kaggleSettingsTitle: 'Kaggle SETTINGS کوڈ جنریٹر',
+  kaggleOctree: 'Octree کوالٹی',
+  kaggleMaxFaces: 'زیادہ سے زیادہ faces',
+  kaggleViews: 'ٹیکسچر views',
+  kaggleTexRes: 'ٹیکسچر ریزولوشن',
+  kaggleSteps: 'Steps',
+  kaggleSeed: 'Seed',
+  kaggleCopySettings: 'SETTINGS کاپی کریں',
+  kaggleCopiedNotice: 'Kaggle SETTINGS کاپی ہو گیا۔ نوٹ بک کے Cell 5 میں پیسٹ کریں۔',
+  kaggleCopyFailed: 'کلپ بورڈ دستیاب نہیں — نیچے سے کوڈ منتخب کر کے کاپی کریں۔',
 }
 
 export const DICTIONARIES: Record<Lang, Record<TranslationKey, string>> = { en: EN, ur: UR }

@@ -37,6 +37,7 @@
 | PWA install (Android/Desktop native prompt + iOS Safari guide + offline banner) | DONE | vite.config.ts, public/pwa-*.png, usePWAInstall.ts, PWAInstallButton.tsx, OfflineBanner.tsx |
 | Code-splitting (lazy tabs + manual vendor chunks) | DONE | Panel.tsx, vite.config.ts |
 | Accessibility pass (skip link, keyboard tablist, ARIA wiring, aria-live) | DONE | App.tsx, Panel.tsx, styles.css |
+| Kaggle Free GPU (Hunyuan3D 2.1 dual T4 notebooks + SETTINGS generator + GLB/ZIP loader) | DONE | kaggle-hunyuan3d/*, lib/kaggle.ts, GenerateTab.tsx |
 | Browser auto-rigging (16 humanoid bones + 4 animations, GLB download) | DONE | lib/autorig.ts, RigTab.tsx |
 | i18n English (LTR) & Urdu (RTL) toggle | DONE | lib/i18n.ts, store.ts, App.tsx, Panel.tsx |
 | FBX / OBJ import | TODO (idea) | |
