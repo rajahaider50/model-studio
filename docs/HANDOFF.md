@@ -49,13 +49,15 @@ src/
   lib/i18n.ts         lightweight English (LTR) & Urdu (RTL) dictionary + safe language persistence
   hooks/usePWAInstall.ts  native beforeinstallprompt + standalone + iOS detection
   hooks/useOnlineStatus.ts reactive navigator.onLine hook
+  lib/autorig.ts      browser-side 16-bone humanoid auto-rigging + 4 starter animation clips
   components/Scene.tsx   R3F Canvas: Model + OutfitModel, export bridge, Rig, Capture, baked shadows, Bloom
   components/ExportTab.tsx   Phase 4 Export UI (GLB, OBJ, turntable ZIP)
+  components/RigTab.tsx      Browser Auto-Rig UI (joint sliders, add bones, download rigged GLB)
   components/GenerateTab.tsx Phase 5 Image-to-3D UI (free HF Spaces, fallback, memory-only token, optional proxy)
   components/CloudTab.tsx    Phase 6 Cloud UI (Supabase auth, R2 projects, Blender cleanup)
   components/PWAInstallButton.tsx Phase 7 install button + iOS Safari modal
   components/OfflineBanner.tsx    Phase 7 static offline notice
-  components/Panel.tsx   lazy tabs: Animation / Scene / Effects / Materials / Outfits / Export / 3D Gen / Cloud / Details
+  components/Panel.tsx   lazy tabs: Animation / Scene / Effects / Materials / Outfits / Export / Rig / 3D Gen / Cloud / Details
   components/ViewerBar.tsx  floating viewer buttons; full screen mode and its tools
   components/ErrorBoundary.tsx  catches loader errors -> toast
 backend/              FastAPI backend for Railway (Supabase JWT, R2 presigned PUT/GET, Blender proxy)
@@ -78,6 +80,7 @@ Edits are keyed by material name (`materialKeys`), so a saved look re-applies to
 - Main JS bundle is ~1.1 MB (three.js). Acceptable now; code-split later if needed.
 
 ## Changelog
+- 0.7.1 Auto-Rig merge: Merged `model-studio-rig.zip` browser auto-rigging (`src/lib/autorig.ts`, `src/components/RigTab.tsx`, `src/test/autorig.test.ts`) with full Phases 1–7 (`3D Gen`, `Cloud`, `backend/`, `blender-space/`, `supabase/` all preserved). Added zero-height and NaN-weight safety guards, design-system styling, and full English/Urdu i18n keys.
 - 0.7.0 Phase 6 & 7: Added optional Phase 6 cloud stack (`backend/` FastAPI for Railway, `supabase/schema.sql` with RLS, `blender-space/` headless Blender Docker Space, `src/config/services.ts`, `src/lib/cloud.ts`, `src/components/CloudTab.tsx`). Added Phase 7 polish (`vite-plugin-pwa` with custom `any`/`maskable`/`apple-touch-icon` icons, `PWAInstallButton`, static `OfflineBanner`, `src/lib/i18n.ts` English/Urdu RTL toggle, `React.lazy` tabs + Rollup `manualChunks` code-splitting, skip link, keyboard RTL-aware tablist, ARIA wiring, `aria-live`). Added `docs/PHASE6_7_GUIDE.md`.
 - 0.5.0 Phase 4 & 5: Added Phase 4 exports (`src/lib/export.ts`, `src/lib/exportBridge.ts`, `src/lib/zipWrite.ts`, `ExportTab.tsx`): binary GLB export with live material edits/outfits/animations, Mixamo-ready OBJ export, and 360° PNG turntable ZIP capture. Added Phase 5 Image-to-3D (`src/lib/providers/*`, `GenerateTab.tsx`): zero-dependency Gradio 4/5 REST+SSE client with HTTPS URL safety, fallback chain across free Hugging Face Spaces (`Hunyuan3D-2`, `TRELLIS`, `TripoSR`, `InstantMesh`), optional custom Space URL, optional user-owned HTTPS CORS proxy, and memory-only HF token support (no multi-account rotation). Added `docs/PHASE4_5_GUIDE.md` with Cloudflare Worker CORS proxy template.
 - 0.3.0 Phase 3: Large-file (100 MB+) & full screen smoothness fixes (`src/lib/perf.ts`: baked `ContactShadows`, adaptive DPR & bloom resolution/MSAA, removed `backdrop-filter` readback over WebGL, proper GPU `disposeObject3D`, stable Canvas context, atomic zustand selectors, Quality selector in Scene tab). Character outfit system (`src/lib/outfits.ts`, Outfits tab): multi-outfit GLB/glTF/ZIP loading, shared skeleton rebinding with exact/normalized/Mixamo/Blender bone matching, body-part group + individual mesh hide/show toggles to avoid clipping, and shared animation retargeting across outfits.

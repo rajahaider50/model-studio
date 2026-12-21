@@ -1,6 +1,6 @@
 import { lazy, Suspense, useRef, useState } from 'react'
 import {
-  Camera, Cloud, Download, Eye, EyeOff, Film, FolderPlus, Info, Palette, Pause, Play,
+  Bone, Camera, Cloud, Download, Eye, EyeOff, Film, FolderPlus, Info, Palette, Pause, Play,
   RotateCcw, Shirt, SlidersHorizontal, Sparkles, Trash2, Wand2,
 } from 'lucide-react'
 import { BACKGROUNDS, ENV_PRESETS, useStore, type EnvPreset, type ParticlePreset, type QualityMode } from '../store'
@@ -13,10 +13,11 @@ import { HEAVY_MODEL_BYTES, HEAVY_TRIANGLES } from '../lib/perf'
 import { getDirection, t } from '../lib/i18n'
 
 const ExportTab = lazy(() => import('./ExportTab'))
+const RigTab = lazy(() => import('./RigTab'))
 const GenerateTab = lazy(() => import('./GenerateTab'))
 const CloudTab = lazy(() => import('./CloudTab'))
 
-type Tab = 'animation' | 'scene' | 'effects' | 'materials' | 'outfits' | 'export' | 'generate' | 'cloud' | 'info'
+type Tab = 'animation' | 'scene' | 'effects' | 'materials' | 'outfits' | 'export' | 'rig' | 'generate' | 'cloud' | 'info'
 const OUTFIT_ACCEPT = '.glb,.gltf,.bin,.zip,.png,.jpg,.jpeg,.webp,model/gltf-binary,model/gltf+json,application/zip'
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
@@ -446,6 +447,7 @@ export default function Panel() {
     { id: 'materials', label: t(lang, 'tabMaterials'), icon: <Palette size={16} aria-hidden="true" /> },
     { id: 'outfits', label: t(lang, 'tabOutfits'), icon: <Shirt size={16} aria-hidden="true" /> },
     { id: 'export', label: t(lang, 'tabExport'), icon: <Download size={16} aria-hidden="true" /> },
+    { id: 'rig', label: t(lang, 'tabRig'), icon: <Bone size={16} aria-hidden="true" /> },
     { id: 'generate', label: t(lang, 'tabGenerate'), icon: <Wand2 size={16} aria-hidden="true" /> },
     { id: 'cloud', label: t(lang, 'tabCloud'), icon: <Cloud size={16} aria-hidden="true" /> },
     { id: 'info', label: t(lang, 'tabInfo'), icon: <Info size={16} aria-hidden="true" /> },
@@ -511,6 +513,7 @@ export default function Panel() {
           {tab === 'materials' && <MaterialsTab />}
           {tab === 'outfits' && <OutfitsTab />}
           {tab === 'export' && <ExportTab />}
+          {tab === 'rig' && <RigTab />}
           {tab === 'generate' && <GenerateTab />}
           {tab === 'cloud' && <CloudTab />}
           {tab === 'info' && <InfoTab />}

@@ -42,6 +42,7 @@ const EN = {
   tabMaterials: 'Materials',
   tabOutfits: 'Outfits',
   tabExport: 'Export',
+  tabRig: 'Rig',
   tabGenerate: '3D Gen',
   tabCloud: 'Cloud',
   tabInfo: 'Details',
@@ -174,6 +175,21 @@ const EN = {
   cloudLoadedWithLookNotice: 'Loaded project and saved look from cloud storage.',
   cloudDeletedNotice: 'Project deleted.',
   cloudCleanedNotice: 'Blender cleanup complete — loaded optimized model.',
+
+  // Auto-Rig Tab
+  rigNeedModel: 'Load an unrigged, upright, front-facing A-pose model to add bones.',
+  rigHint: 'Use an upright, front-facing A-pose model. Adds 16 humanoid bones and 4 starter animations (Idle, Wave, Explain, Walk). No finger bones.',
+  rigShoulderY: 'Shoulder height',
+  rigShoulderX: 'Shoulder width',
+  rigHandY: 'Wrist height',
+  rigHandX: 'Wrist distance',
+  rigHipY: 'Hip height',
+  rigHipX: 'Leg distance',
+  rigAddBones: 'Add bones',
+  rigAddingBones: 'Adding bones…',
+  rigResetDefaults: 'Reset sliders',
+  rigDownloadGlb: 'Download rigged GLB',
+  rigDoneNotice: 'Auto-rig complete — added 16 bones and 4 animations (Idle, Wave, Explain, Walk).',
 } as const
 
 export type TranslationKey = keyof typeof EN
@@ -213,6 +229,7 @@ const UR: Record<TranslationKey, string> = {
   tabMaterials: 'میٹیریلز',
   tabOutfits: 'کپڑے',
   tabExport: 'ایکسپورٹ',
+  tabRig: 'ہڈیاں',
   tabGenerate: '3D جنریٹ',
   tabCloud: 'کلاؤڈ',
   tabInfo: 'تفصیلات',
@@ -345,6 +362,21 @@ const UR: Record<TranslationKey, string> = {
   cloudLoadedWithLookNotice: 'پروجیکٹ اور محفوظ لُک کلاؤڈ سے لوڈ ہو گئے۔',
   cloudDeletedNotice: 'پروجیکٹ حذف ہو گیا۔',
   cloudCleanedNotice: 'Blender کلین اپ مکمل — بہتر ماڈل لوڈ ہو گیا۔',
+
+  // Auto-Rig Tab
+  rigNeedModel: 'ہڈیاں لگانے کے لیے سیدھا کھڑا، سامنے رخ، A-pose ماڈل کھولیں۔',
+  rigHint: 'سیدھا کھڑا، سامنے رخ، A-pose والا ماڈل کھولیں۔ یہ 16 ہڈیاں اور 4 اینیمیشن (Idle، Wave، Explain، Walk) لگاتا ہے۔ انگلیوں کی ہڈیاں شامل نہیں۔',
+  rigShoulderY: 'کندھے کی اونچائی',
+  rigShoulderX: 'کندھوں کی چوڑائی',
+  rigHandY: 'کلائی کی اونچائی',
+  rigHandX: 'کلائی کا فاصلہ',
+  rigHipY: 'کولہے کی اونچائی',
+  rigHipX: 'ٹانگوں کا فاصلہ',
+  rigAddBones: 'ہڈیاں لگائیں',
+  rigAddingBones: 'ہڈیاں بن رہی ہیں…',
+  rigResetDefaults: 'ری سیٹ',
+  rigDownloadGlb: 'GLB ڈاؤن لوڈ کریں',
+  rigDoneNotice: 'آٹو رِگ مکمل — 16 ہڈیاں اور 4 اینیمیشن شامل ہو گئیں۔',
 }
 
 export const DICTIONARIES: Record<Lang, Record<TranslationKey, string>> = { en: EN, ur: UR }

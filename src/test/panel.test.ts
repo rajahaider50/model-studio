@@ -184,6 +184,23 @@ describe('Panel (client render)', () => {
     await act(async () => root.unmount())
   })
 
+  it('rig tab renders humanoid auto-rig sliders when a model is loaded', async () => {
+    await act(async () => {
+      useStore.getState().setSource({ url: 'base', name: 'hero.glb', bytes: 1024, revoke: false })
+    })
+    const { el, root } = await mount()
+    const tab = [...el.querySelectorAll('button[role="tab"]')].find((b) => b.textContent === 'Rig') as HTMLButtonElement
+    await act(async () => { tab.click() })
+    await waitForContent(el, 'Add bones')
+    expect(el.textContent).toContain('Shoulder height')
+    expect(el.textContent).toContain('Add bones')
+    expect(el.querySelector('input[aria-label="Shoulder height"]')).toBeTruthy()
+    await act(async () => {
+      useStore.getState().setSource(null)
+      root.unmount()
+    })
+  })
+
   it('supports keyboard arrow navigation and Urdu language switching', async () => {
     const { el, root } = await mount()
     const tablist = el.querySelector('[role="tablist"]') as HTMLElement
@@ -198,6 +215,7 @@ describe('Panel (client render)', () => {
       useStore.getState().setLang('ur')
     })
     expect(el.querySelector('#tab-cloud')?.textContent).toContain('کلاؤڈ')
+    expect(el.querySelector('#tab-rig')?.textContent).toContain('ہڈیاں')
     await act(async () => {
       useStore.getState().setLang('en')
       root.unmount()

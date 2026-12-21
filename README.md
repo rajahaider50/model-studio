@@ -1,6 +1,6 @@
 # Model Studio
 
-Browser 3D model studio (Phases 1–7: viewer, ZIP opening, full screen, effects, material editor, smooth large-file mode, character outfits & retargeting, GLB/OBJ/turntable export, free Image-to-3D providers, optional Railway/Supabase/R2/Blender cloud stack, PWA install, code-splitting, accessibility, and English/Urdu RTL i18n). React + TypeScript + Three.js.
+Browser 3D model studio (Phases 1–7 + browser Auto-Rig: viewer, ZIP opening, full screen, effects, material editor, smooth large-file mode, character outfits & retargeting, GLB/OBJ/turntable export, 16-bone auto-rigging, free Image-to-3D providers, optional Railway/Supabase/R2/Blender cloud stack, PWA install, code-splitting, accessibility, and English/Urdu RTL i18n). React + TypeScript + Three.js.
 
 ```bash
 npm install
